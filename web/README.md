@@ -49,7 +49,7 @@ into `develop` using the template in `.github/` ([`GIT_FLOW.md`](../docs/GIT_FLO
 ## Progress
 
 Plan from [`docs/Schedule.md`](../docs/Schedule.md) §2 (พลกฤต: web app + docs).
-**Current target: W5–W7, houses, bathrooms, baseline upload, watchers (WA-6 to WA-15) + audit logging → M5.** Code done and tested; not committed or in a PR yet.
+**W1–W7 are done and waiting for the PR into `develop` (→ M2 + M5).** Started early, not waiting on ai-service: the audit log page (WA-17, W10), done and tested but not committed yet.
 
 | Week    | Task                                                                              | Status                                                                                                                                                         |
 | ------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -60,7 +60,7 @@ Plan from [`docs/Schedule.md`](../docs/Schedule.md) §2 (พลกฤต: web ap
 | W5–W7   | Houses, bathrooms, baseline upload, watchers (WA-6 to WA-15) + audit logging → M5 | ✅ Done and tested end to end (42/42). M5 once it's merged.                                                                                                    |
 | W8–W10  | Fall dashboard, history, chart, heatmap view, SSE (WA-16)                         | ⬜ Not started                                                                                                                                                 |
 | W9–W10  | User pages (WU-1 to WU-4)                                                         | ⬜ Not started                                                                                                                                                 |
-| W10     | Audit log page (WA-17)                                                            | ⬜ Not started                                                                                                                                                 |
+| W10     | Audit log page (WA-17)                                                            | ✅ Done early and tested end to end (24/24). Not committed yet.                                                                                                |
 | W10–W11 | Test plan + web testing                                                           | ⬜ Not started                                                                                                                                                 |
 
 ### What's done
@@ -209,7 +209,7 @@ Reviewers: **พัลลภ + พลกฤต** (the PR touches `prisma/`).
   - `POST /api/watchers` takes `{ accountId, houseId, bathroomIds }`, the full list of bathrooms the user should watch. `DELETE /api/watchers?accountId=&bathroomId=` removes one pairing.
   - The accounts table (WA-4) now shows the linked house and the number of bathrooms watched.
 
-- **Audit logging:** every create, update and delete writes its `audit_logs` row in the same transaction. Entity types: `house`, `bathroom`, `baseline`, `bathroom_watcher` (id `<accountId>:<bathroomId>`) and `account` (house link). Updates store only the fields that changed, as `{ from, to }`. The audit log page itself (WA-17) is W10.
+- **Audit logging:** every create, update and delete writes its `audit_logs` row in the same transaction. Entity types: `house`, `bathroom`, `baseline`, `bathroom_watcher` (id `<accountId>:<bathroomId>`) and `account` (house link). Updates store only the fields that changed, as `{ from, to }`. The page that shows them is WA-17 below.
 - **Shared UI pieces** for the admin pages: `Notice`, `Pagination`, `TableStates`, `Field`, [`lib/client-api.js`](lib/client-api.js) (fetch that never throws) and [`lib/use-list.js`](lib/use-list.js) (paged list + search box). The accounts page still has its own copies; it can move onto them later.
 
 ### End-to-end test (W5–W7)
@@ -225,6 +225,27 @@ Run on `npm run dev` with PostgreSQL 16 on 2026-11-28, logged in as `testadmin`.
 | WA-13 to WA-15 | Link a house and two bathrooms; house details then show the user. A bathroom of another house, bathrooms without a house, or an admin account get 400. Changing the list keeps the alerts setting of rooms that stay. Delete one pairing (204, then 404). Move to another house. |
 | Roles          | A user gets 403 on all three APIs; no login gets 401. The three admin pages render for an admin.                                                                                                                                                                                 |
 | Audit          | Rows for `house`, `bathroom`, `baseline`, `bathroom_watcher` (create/delete) and `account` (house link). A failed create writes no row.                                                                                                                                          |
+
+**W10 (done early): audit log page (WA-17)**
+
+- **Page** `/admin/audit-log` (Wireframes.md §7), API `GET /api/audit-logs`. The log is read-only: there is no POST, PATCH or DELETE (405).
+- Table of date and time (Asia/Bangkok), who did it, action (เพิ่ม / แก้ไข / ลบ), kind of data and what it was done to, 25 rows per page, newest first. The arrow button opens every detail; an update shows each changed field as "old → new".
+- **Filters:** action, kind of data (บัญชี, บ้าน, ห้องน้ำ, Baseline, การจับคู่ผู้ติดตาม), a date range in Bangkok days (`from`/`to` = `YYYY-MM-DD`), and a search box that matches who did it (`details.actorUsername`), the name of what changed (also the old and new name of a rename) or the entity id. A reset button clears them.
+- If the admin who did it was deleted later, the row still shows their username from `details.actorUsername`, marked "บัญชีถูกลบแล้ว". Rows from `prisma db seed` show "ระบบ (seed)".
+- Labels and summaries live in [`lib/audit-display.js`](lib/audit-display.js); the filters in [`lib/validators/audit.js`](lib/validators/audit.js).
+
+### End-to-end test (WA-17)
+
+Run on `npm run dev` with PostgreSQL 16 on 2026-11-30, logged in as `testadmin`. Test data and audit rows were removed afterwards. **24/24 passed.** ESLint and Prettier are clean.
+
+| Area    | Checks                                                                                                                                                                                                      |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| List    | Newest first, each row has who, action, kind, id and time. Paging works.                                                                                                                                    |
+| Filters | Action, kind and both together. Search by who (any letter case) and by the name of a house, including the old and new name of a rename. Today's Bangkok date range finds the rows; a past range finds none. |
+| Errors  | A bad action, a bad date, or a start date after the end date get 400. POST and DELETE get 405.                                                                                                              |
+| History | A row whose admin was deleted is still found by `actorUsername`, with `actor` = null.                                                                                                                       |
+| Roles   | A user gets 403 and is sent away from the page; no login gets 401. The page renders for an admin (no more 404).                                                                                             |
+| Display | A rename shows the new name; a pairing shows "user → bathroom"; a change shows "เปิด → ปิด"; `actorUsername` isn't repeated in the details.                                                                   |
 
 ## Stack
 
@@ -247,21 +268,24 @@ web/
 │  │  ├─ accounts/       Accounts page (WA-1 to WA-5)
 │  │  ├─ houses/         Houses page (WA-6 to WA-8)
 │  │  ├─ bathrooms/      Bathrooms + baseline upload (WA-9 to WA-12)
-│  │  └─ watchers/       Who watches which bathroom (WA-13 to WA-15)
+│  │  ├─ watchers/       Who watches which bathroom (WA-13 to WA-15)
+│  │  └─ audit-log/      Audit log page (WA-17)
 │  ├─ home/              User pages (WU-*), user only
 │  └─ api/
 │     ├─ auth/[...all]/  Better Auth endpoints (sign-in, sign-out, session)
 │     ├─ accounts/       Accounts API (WA-1 to WA-5)
 │     ├─ houses/         Houses API (WA-6 to WA-8)
 │     ├─ bathrooms/      Bathrooms API + [id]/baseline upload (WA-9 to WA-12)
-│     └─ watchers/       Watchers API (WA-13 to WA-15)
+│     ├─ watchers/       Watchers API (WA-13 to WA-15)
+│     └─ audit-logs/     Audit log API, read-only (WA-17)
 ├─ components/
 │  ├─ AppShell, Sidebar, Topbar (logout)
 │  ├─ Modal, ConfirmDialog, Notice, Pagination, TableStates, Field
 │  ├─ accounts/          AccountsManager, AccountFormModal
 │  ├─ houses/            HousesManager, HouseFormModal, HouseDetailModal, useHouseOptions
 │  ├─ bathrooms/         BathroomsManager, BathroomFormModal, CalibrationBadge
-│  └─ watchers/          WatchersManager, WatcherFormModal
+│  ├─ watchers/          WatchersManager, WatcherFormModal
+│  └─ audit/             AuditLogViewer
 ├─ lib/
 │  ├─ db.js              Prisma client singleton
 │  ├─ auth.js            Better Auth server config
@@ -269,6 +293,7 @@ web/
 │  ├─ session.js         getCurrentUser, requirePageRole, requireApiRole
 │  ├─ api.js             JSON errors, withApi wrapper, paging, body readers
 │  ├─ audit.js           writeAudit + changesOf (same transaction as the change)
+│  ├─ audit-display.js   Thai labels + summaries for audit rows (WA-17)
 │  ├─ accounts.js        Account list shape
 │  ├─ houses.js          House list shape
 │  ├─ bathrooms.js       Bathroom list shape + calibration status (WA-11)
@@ -357,7 +382,13 @@ Set `DATA_DIR="./data"` in `web/.env` first (see [Environment variables](#enviro
 3. Upload a baseline with "แก้ไข / Baseline" (WA-12). Any `.npy` file works, e.g. from Python: `numpy.save('base.npy', numpy.zeros((10, 64)))`. Set "วันเวลาที่บันทึก" to 7 months ago and the status turns "⚠️ ควรปรับเทียบใหม่" (WA-11); upload again with no date and it's "ปกติ".
 4. **ผู้ติดตามห้องน้ำ** (`/admin/watchers`): pair a user with the house and tick bathrooms (WA-13, WA-14), then untick one or use the bin button (WA-15). The accounts page now shows the house and the count.
 
-The remaining sidebar pages (audit log, alert settings) are W9–W10 work, so they show 404 for now.
+### Quick review checklist (WA-17)
+
+1. Make a few changes first (add a house, rename it, pair a user), then open **บันทึกการใช้งาน** (`/admin/audit-log`).
+2. The newest rows are at the top with your username, the action badge and what changed. Open a rename with the arrow: it shows "old → new".
+3. Filter by action "แก้ไข" and kind "บ้าน", search for the old house name, and pick today in both date boxes. Press the reset button to clear.
+
+The only sidebar page left is alert settings (`/home/alerts`, WU-3/WU-4, W9–W10), so it shows 404 for now.
 
 **Changing the schema:** edit `schema.prisma`, run `npx prisma migrate dev --name <change>`, and open a PR reviewed by พัลลภ + พลกฤต. Never edit a migration after it's merged.
 

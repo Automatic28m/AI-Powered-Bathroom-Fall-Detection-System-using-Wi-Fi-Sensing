@@ -9,24 +9,27 @@ ESP32 Tx ~~Wi-Fi~~> ESP32 Rx ─serial─> Pi gateway ─UDP─> AI service (DAP
 ```
 
 **Owner:** พลกฤต สมทรง · **Team:** พัลลภ บุญเหลือ (AI, deployment), ศักดา เบ้าคำ (IoT) · **Advisors:** ดร.พชร ศรีมุกข์, ดร.อนุรักษ์ พรหมโคตร
-Docs: [`PRD`](../docs/PRD.md) · [`Design`](../docs/Design.md) · [`Schedule`](../docs/Schedule.md) · [`GIT_FLOW`](../docs/GIT_FLOW.md) · [`CONVENTIONS`](../docs/CONVENTIONS.md) · [`DesignSystem`](../docs/DesignSystem.md) · [`Wireframes`](../docs/Wireframes.md) · [**`WebProgress`**](../docs/WebProgress.md) (full progress and test log)
+Docs: [`PRD`](../docs/PRD.md) · [`Design`](../docs/Design.md) · [`Schedule`](../docs/Schedule.md) · [`GIT_FLOW`](../docs/GIT_FLOW.md) · [`CONVENTIONS`](../docs/CONVENTIONS.md) · [`DesignSystem`](../docs/DesignSystem.md) · [`Wireframes`](../docs/Wireframes.md) · [**System overview (PDF, Thai)**](../docs/reports/Web_System_Overview.pdf)
 
 ## Status (2026-12-01)
 
 | Week    | Task (Schedule.md §2, พลกฤต)                                                   | Status                                                                     |
 | ------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| W1–W2   | `GIT_FLOW.md`, `CONVENTIONS.md`, repo setup, `DesignSystem.md`, wireframes     | ✅ Done                                                                    |
+| W1–W2   | `GIT_FLOW.md`, `CONVENTIONS.md`, repo setup, `DesignSystem.md`, wireframes     | ✅ Done; updated for the fall history page, status pill, tagline and icon  |
 | W2–W3   | Prisma schema + migrations → M2                                                | ✅ Done. `0002` + `0003` wait for review by พัลลภ, then M2 is frozen        |
-| W3–W7   | Login, roles, accounts, houses, bathrooms, baselines, watchers (WA-1 to WA-15) | ✅ Done, committed. M5 once the PR is merged                               |
-| W8–W10  | Fall dashboard, history, chart, heatmap, SSE live updates (WA-16)              | ✅ Done on fake fall data, not committed yet                               |
-| W9–W10  | User pages (WU-1 to WU-4)                                                      | ✅ Done, not committed yet                                                 |
-| W10     | Audit log page (WA-17)                                                         | ✅ Done, committed                                                         |
+| W3–W7   | Login, roles, accounts, houses, bathrooms, baselines, watchers (WA-1 to WA-15) | ✅ Done. M5 once the PR is merged                                          |
+| W8–W10  | Fall dashboard, history, chart, heatmap, SSE live updates (WA-16)              | ✅ Done on fake fall data (`7ae4272`)                                      |
+| W9–W10  | User pages (WU-1 to WU-4)                                                      | ✅ Done (`7ae4272`)                                                        |
+| W10     | Audit log page (WA-17)                                                         | ✅ Done                                                                    |
 | W10–W11 | Test plan + web testing                                                        | 🟡 `npm run test:e2e`: 112/112 pass; the test plan document is not written |
 | W1–W15  | Report chapters                                                                | 🟡 Chapter 1 done; chapter 2 overdue; chapters 3–5 to do                   |
 | W13–W15 | Slides                                                                         | ⬜ Not due yet                                                             |
 
-Every web requirement in the PRD is built. The fall data is fake until ai-service writes real `fall_events`
-(see [Fake falls](#fake-falls-for-testing)); the web needs no change when it does. Email alerts (WU-5) are sent by ai-service.
+Every web requirement in the PRD is built and pushed on `docs/web-design-system`. Fall data is fake until ai-service
+writes real `fall_events` ([Fake falls](#fake-falls-for-testing)); the web needs no change then. Emails (WU-5) come from ai-service.
+
+**Next:** (1) PRs into `develop`: `0002` + `0003` (→ M2), WA-1 to WA-15 + WA-17 (→ M5), W8–W10. (2) Agree with พัลลภ on
+relative `heatmap_path`, the `result` JSON, `alerts_enabled` and `NOTIFY baseline_changed`. (3) Chapter 2 (overdue), test plan, chapter 3.
 
 ## Stack
 
@@ -59,16 +62,14 @@ npm run dev                          # → http://localhost:3000
 ```
 
 After a restart: open Docker Desktop, `docker start fallwatch-db`, then `npm run dev`. Stop with Ctrl+C.
-Don't run `npm run build` while `npm run dev` is running: they share `.next/`. If you see
-`Cannot find module './...js'`, stop the server, delete `.next/` and start again.
+Don't run `npm run build` while `npm run dev` is running (they share `.next/`). On `Cannot find module './...js'`, stop, delete `.next/`, start again.
 
 | Role  | Username    | Password    | Lands on |
 | ----- | ----------- | ----------- | -------- |
 | Admin | `testadmin` | `123456789` | `/admin` |
 | User  | `testuser`  | `123456789` | `/home`  |
 
-Log in with the username or the email (`testadmin@fallwatch.local`). Five wrong tries lock login for a minute.
-The test accounts are for local development only: the script refuses to run with `NODE_ENV=production`.
+Username or email (`testadmin@fallwatch.local`) both work; 5 wrong tries lock login for a minute. Local development only.
 
 ### Fake falls for testing
 

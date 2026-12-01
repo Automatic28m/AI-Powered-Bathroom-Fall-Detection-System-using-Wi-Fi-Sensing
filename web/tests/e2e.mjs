@@ -1,5 +1,5 @@
 // End-to-end test of the web app: WU-1 to WU-4 and WA-1 to WA-17, plus roles, SSE and
-// security checks (docs/WebProgress.md). Local development ONLY.
+// security checks. Local development ONLY.
 //
 //   1. Start the app (npm run dev, or npm run build + npm start) on http://localhost:3000
 //   2. npm run db:seed:test   (testadmin / testuser must exist)

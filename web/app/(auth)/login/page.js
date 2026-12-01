@@ -28,7 +28,7 @@ export default async function LoginPage() {
           <span className="font-brand text-4xl font-bold tracking-tight text-white">
             FallWatch<span className="text-[#f7c604]">.</span>
           </span>
-          <p className="mt-2 text-sm text-white/80">ระบบตรวจจับการล้มในห้องน้ำอัจฉริยะด้วยคลื่นไวไฟ</p>
+          <p className="mt-2 text-sm text-white/80">ระบบตรวจจับการล้มอัจฉริยะด้วยคลื่นไวไฟ</p>
         </div>
 
         <div className="relative my-auto max-w-md">

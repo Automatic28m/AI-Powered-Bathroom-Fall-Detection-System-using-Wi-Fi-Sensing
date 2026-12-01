@@ -60,3 +60,14 @@ export async function requireApiRole(role) {
   if (user.role !== role) throw new ApiError(403, 'FORBIDDEN', 'ไม่มีสิทธิ์เข้าถึง')
   return user
 }
+
+/**
+ * For API route handlers open to both roles: throw 401 unless logged in.
+ * What the account may see is then decided by its role (e.g. lib/fall-events.js).
+ * @returns {Promise<CurrentUser>}
+ */
+export async function requireApiLogin() {
+  const user = await getCurrentUser()
+  if (!user) throw new ApiError(401, 'UNAUTHORIZED', 'กรุณาเข้าสู่ระบบ')
+  return user
+}

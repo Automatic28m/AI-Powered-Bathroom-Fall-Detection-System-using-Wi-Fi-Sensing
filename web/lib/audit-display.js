@@ -30,6 +30,7 @@ const FIELD_LABELS = {
   recordedAt: 'วันเวลาที่บันทึก',
   filePath: 'ไฟล์',
   sizeBytes: 'ขนาดไฟล์ (ไบต์)',
+  alertsEnabled: 'การแจ้งเตือนทางอีเมล',
 }
 
 const HIDDEN_FIELDS = new Set(['actorUsername', 'bathroomId', 'houseId'])

@@ -1,5 +1,6 @@
 // Test data for local development ONLY: one admin and one user, both with
-// the password 123456789, plus a test house with two bathrooms.
+// the password 123456789, a test house with two bathrooms, and fake falls of
+// the last 7 days with heatmaps (until ai-service writes real ones).
 // See README.md "Test accounts".
 // Run: npm run db:seed:test   (safe to run again: it resets both passwords)
 //
@@ -8,6 +9,7 @@
 
 import { PrismaClient } from '@prisma/client'
 import { hashPassword } from 'better-auth/crypto'
+import { createTestFall, removeTestFalls } from './test-falls.mjs'
 
 if (process.env.NODE_ENV === 'production') {
   console.error('Refusing to create test accounts with NODE_ENV=production.')
@@ -69,7 +71,8 @@ async function main() {
     })
     console.log(`Test ${data.role}: ${data.username} / ${PASSWORD}`)
   }
-  await seedTestHouse()
+  const bathrooms = await seedTestHouse()
+  await seedTestFalls(bathrooms)
 }
 
 // A test house with two bathrooms; testuser lives there and watches the first one.
@@ -104,6 +107,51 @@ async function seedTestHouse() {
     })
   }
   console.log(`Test house: ${house.name} (${bathrooms.length} bathrooms)`)
+  return bathrooms
+}
+
+// Fake falls spread over the last 7 days (Bangkok time), for the dashboard chart,
+// history and heatmaps (WA-16, WU-2). Old fake falls are removed first, so each
+// run gives a fresh 7 days. Real falls (from ai-service) are never touched.
+// [days ago, hour, minute, which bathroom, confidence]
+const TEST_FALLS = [
+  [0, 9, 12, 0, 0.91],
+  [0, 7, 45, 1, 0.84],
+  [1, 21, 3, 0, 0.88],
+  [1, 14, 30, 0, 0.77],
+  [1, 6, 58, 1, 0.95],
+  [2, 19, 20, 1, 0.81],
+  [3, 22, 41, 0, 0.93],
+  [3, 8, 5, 0, 0.72],
+  [3, 7, 11, 1, 0.86],
+  [3, 5, 47, 1, 0.9],
+  [4, 13, 26, 0, 0.79],
+  [5, 20, 14, 1, 0.87],
+  [5, 6, 33, 0, 0.83],
+  [6, 23, 2, 0, 0.96],
+  [6, 10, 48, 1, 0.74],
+]
+
+/** @param {{ id: number }[]} bathrooms */
+async function seedTestFalls(bathrooms) {
+  const removed = await removeTestFalls(prisma)
+  const now = new Date()
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(now)
+  let made = 0
+  for (const [i, [daysAgo, hour, minute, room, confidence]] of TEST_FALLS.entries()) {
+    const at = new Date(`${today}T00:00:00+07:00`)
+    at.setUTCDate(at.getUTCDate() - daysAgo)
+    at.setTime(at.getTime() + (hour * 60 + minute) * 60_000)
+    if (at > now) continue // later today: not happened yet
+    await createTestFall(prisma, {
+      bathroomId: bathrooms[room].id,
+      detectedAt: at,
+      confidence,
+      seed: i,
+    })
+    made += 1
+  }
+  console.log(`Test falls: ${made} in the last 7 days (removed ${removed} old ones)`)
 }
 
 main()

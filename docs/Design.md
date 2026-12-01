@@ -195,7 +195,7 @@ All JSON. Errors come back as `{ "error": { "code": "...", "message": "..." } }`
 └─ models/                                     LoRA adapters
 ```
 
-`/data` is a Docker volume shared by `web` and `ai-service`. `baselines.file_path` is stored relative to it. Heatmaps are **never** in `public/`. Each request checks that the user can see that bathroom.
+`/data` is a Docker volume shared by `web` and `ai-service`. `baselines.file_path` and `fall_events.heatmap_path` are stored relative to it with forward slashes (e.g. `heatmaps/2026-12/42.png`), so each container joins them with its own data folder. Heatmaps are **never** in `public/`. Each request checks that the user can see that bathroom.
 
 ## 8. Gateway: Raspberry Pi Zero 2 W
 

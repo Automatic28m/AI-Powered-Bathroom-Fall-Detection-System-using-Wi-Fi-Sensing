@@ -9,6 +9,7 @@ import {
   Building2,
   ClipboardList,
   Eye,
+  History,
   Home,
   ShowerHead,
   Users,
@@ -17,6 +18,7 @@ import {
 
 const ADMIN_NAV = [
   { href: '/admin', label: 'ภาพรวมระบบ', icon: Activity },
+  { href: '/admin/falls', label: 'ประวัติการล้ม', icon: History },
   { href: '/admin/accounts', label: 'บัญชีผู้ใช้งาน', icon: Users },
   { href: '/admin/houses', label: 'ข้อมูลบ้าน', icon: Home },
   { href: '/admin/bathrooms', label: 'ข้อมูลห้องน้ำ', icon: ShowerHead },
@@ -63,7 +65,7 @@ export default function Sidebar({ role, open = false, onClose }) {
               >
                 FallWatch<span className="text-[#00b074]">.</span>
               </Link>
-              <p className="mt-1.5 text-xs text-[#a3a3a3]">ระบบตรวจจับการล้มอัจฉริยะ</p>
+              <p className="mt-1.5 text-xs text-[#a3a3a3]">ระบบตรวจจับการล้มอัจฉริยะด้วยคลื่นไวไฟ</p>
             </div>
             <button
               type="button"

@@ -47,6 +47,11 @@ moves to the least busy channel and saves it in flash, so it survives power cuts
 The busy figure counts only frames the board can decode, so it reads low; compare the channels with
 each other rather than with other tools. On a tie it stays on its current channel.
 
+Known blind spot: the ESP32-S3 cannot decode Wi-Fi 6 (802.11ax) data frames, so a channel carrying
+heavy Wi-Fi 6 traffic can read as quiet (only its legacy beacons and ACKs are counted). If the link is
+still poor after a scan, check the channels with a phone Wi-Fi analyser as well. The measure has not yet
+been checked against a channel known to be busy.
+
 The receiver follows by itself: when its saved channel misses, the Wi-Fi driver finds the paired
 BSSID on any channel, and the receiver prints `# tx moved to ch N (was M), saved`. The link is down
 for about 10–15 s (measured: 11 s). It never joins another `CSI_TX_*` AP.

@@ -1,6 +1,6 @@
 # Tx channel selection: design
 
-Status: draft for approval (2026-12-02)
+Status: implemented 2026-12-02 (branch feat/tx-channel-select)
 
 ## Why
 
@@ -63,9 +63,11 @@ while the library had one AP at 72 % and was not: AP count is the wrong measure.
 
 ### Receiver (`csi_rx.ino`)
 
-- Today it joins with the channel saved at pairing (`WiFi.begin(ssid, pass, channel, bssid)`).
-- New: when the join fails on the saved channel, scan all channels for the **paired BSSID only**,
-  update the saved channel in NVS, and join there.
+- It joins with the channel saved at pairing (`WiFi.begin(ssid, pass, channel, bssid)`).
+- Found while building: when the saved channel misses, the ESP-IDF driver already scans every
+  channel for the given BSSID and joins it there. So the receiver only records the channel it was
+  found on (`# tx moved to ch N (was M), saved`), which keeps `#INFO` right and makes the next join
+  direct. Measured outage after a move: 11 s. Re-check this after any Arduino core upgrade.
 
 ### LED (Tx board)
 

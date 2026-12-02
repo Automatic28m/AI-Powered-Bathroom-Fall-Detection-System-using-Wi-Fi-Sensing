@@ -40,6 +40,10 @@
 #define SERIAL_BAUD     115200
 #define INFO_EVERY_S    10
 #define SCAN_LISTEN_MS  1000     // per channel, when choosing a channel
+#define BOOT_PIN        0        // BOOT button, active low
+#define BOOT_HOLD_MS    3000     // hold this long (after boot) to scan
+#define LED_PIN         48       // WS2812 RGB LED marked "48" on the board
+#define LED_LEVEL       12       // 0-255, kept dim for a bathroom
 
 static const uint32_t PERIOD_US = 1000000UL / TARGET_HZ;
 
@@ -98,6 +102,45 @@ static void start_ap(uint8_t ch) {
   udp_hello.begin(HELLO_PORT);
 }
 
+// ------------------------------------------------------------------ status LED
+// RGB LED "48" on the board. Never plain green: the power LED is green.
+//   yellow, slow blink  AP up, no receiver yet (the BOOT button may be held now)
+//   blue, steady        receiver joined, sending at TARGET_HZ
+//   purple, steady      scanning
+//   white, N blinks     channel N chosen
+enum : uint8_t { LED_OFF, LED_YELLOW, LED_BLUE, LED_PURPLE, LED_WHITE };
+static uint8_t     led_now = LED_OFF;
+static bool        led_written = false;
+
+static void led_set(uint8_t c) {   // c: one of LED_*
+  if (led_written && c == led_now) return;      // write only on change
+  const uint8_t L = LED_LEVEL;
+  switch (c) {
+    case LED_YELLOW: rgbLedWrite(LED_PIN, L, L, 0); break;
+    case LED_BLUE:   rgbLedWrite(LED_PIN, 0, 0, L); break;
+    case LED_PURPLE: rgbLedWrite(LED_PIN, L, 0, L); break;
+    case LED_WHITE:  rgbLedWrite(LED_PIN, L, L, L); break;
+    default:         rgbLedWrite(LED_PIN, 0, 0, 0); break;
+  }
+  led_now = c;
+  led_written = true;
+}
+
+static void update_led() {
+  if (have_rx) led_set(LED_BLUE);
+  else led_set((millis() / 500) % 2 ? LED_YELLOW : LED_OFF);
+}
+
+// Blocks for N x 500 ms; only called right after a scan, with no receiver
+static void blink_channel(uint8_t ch) {
+  for (uint8_t i = 0; i < ch; i++) {
+    led_set(LED_WHITE);
+    delay(250);
+    led_set(LED_OFF);
+    delay(250);
+  }
+}
+
 // ------------------------------------------------------------------ channel scan
 // How busy a channel is: the airtime of every frame heard while listening,
 // estimated from its length and PHY rate. Counting APs is the wrong measure:
@@ -135,8 +178,9 @@ static uint8_t scan_quietest() {
   uint8_t busy[3];
 
   Serial.printf("# SCAN: listening %d ms per channel\n", SCAN_LISTEN_MS);
+  led_set(LED_PURPLE);
   have_rx = false;
-  WiFi.softAPdisconnect(true);
+  WiFi.softAPdisconnect(false);   // keep the radio on: turning it off and back on logs "netstack cb reg failed"
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
 
@@ -165,7 +209,33 @@ static uint8_t scan_quietest() {
   start_ap(ch);
   Serial.printf("# SCAN: chose ch %d, saved\n", ch);
   print_info();
+  blink_channel(ch);
   return ch;
+}
+
+// ------------------------------------------------------------------ BOOT button
+// GPIO0 doubles as the strapping pin: held at power-up it still enters
+// download mode. Here it only counts once the sketch runs, and a press that
+// was already down at boot is ignored until it is released.
+static bool     boot_armed = false, boot_fired = false;
+static uint32_t boot_low_since_ms = 0;
+
+static void poll_boot_button() {
+  if (digitalRead(BOOT_PIN) == HIGH) {
+    boot_armed = true;
+    boot_fired = false;
+    boot_low_since_ms = 0;
+    return;
+  }
+  if (!boot_armed || boot_fired) return;
+  uint32_t now = millis();
+  if (boot_low_since_ms == 0) {
+    boot_low_since_ms = now | 1;          // never 0 while held
+  } else if (now - boot_low_since_ms >= BOOT_HOLD_MS) {
+    boot_fired = true;                    // once per press
+    Serial.println("# BOOT held: scanning");
+    scan_quietest();
+  }
 }
 
 // ------------------------------------------------------------------ serial commands
@@ -192,6 +262,7 @@ void setup() {
   Serial.begin(SERIAL_BAUD);
   delay(300);
   Serial.println();
+  pinMode(BOOT_PIN, INPUT_PULLUP);
 
   WiFi.mode(WIFI_AP);
   esp_wifi_get_mac(WIFI_IF_AP, ap_mac);
@@ -210,6 +281,8 @@ void setup() {
 
 void loop() {
   poll_serial_commands();
+  poll_boot_button();
+  update_led();
 
   // HELLO tells us the receiver's IP, so we can unicast to it
   int sz = udp_hello.parsePacket();

@@ -16,6 +16,8 @@
  *   - The receiver's address is forgotten when no station is associated,
  *     so the transmitter stops sending into the void after a receiver drops.
  *   - A '#INFO' line every INFO_EVERY_S seconds with the MAC, SSID and channel.
+ *   - The channel is kept in flash (NVS namespace "csi_tx", key "ch"); with
+ *     nothing saved it is DEFAULT_CHANNEL. See firmware/docs/channel-select-design.md.
  *
  * Serial (115200): lines starting with '#' are info; 'STAT,...' once a second.
  */
@@ -23,11 +25,12 @@
 #include <WiFi.h>
 #include <WiFiUdp.h>
 #include <esp_wifi.h>
+#include <Preferences.h>
 
 // ------------------------------------------------------------------ config
 #define SSID_PREFIX     "CSI_TX_"
 #define AP_PASS         "12345678"
-#define WIFI_CHANNEL    6
+#define DEFAULT_CHANNEL 6        // used until a scan saves another one
 #define PING_PORT       4444
 #define HELLO_PORT      4445
 #define TARGET_HZ       100
@@ -42,6 +45,8 @@ static WiFiUDP udp_hello;
 static char      ap_ssid[20];
 static uint8_t   ap_mac[6];
 static IPAddress rx_addr;
+static uint8_t   cur_channel = DEFAULT_CHANNEL;
+static Preferences prefs;
 static bool      have_rx = false;
 
 static uint32_t sent_ok = 0, sent_fail = 0, hello_rx = 0;
@@ -50,7 +55,43 @@ static uint32_t next_due_us = 0, t_stat_ms = 0, uptime_s = 0;
 static void print_info() {
   Serial.printf("#INFO,fw=csi_tx,tx_mac=%02x:%02x:%02x:%02x:%02x:%02x,ssid=%s,ch=%d,hz=%d\n",
                 ap_mac[0], ap_mac[1], ap_mac[2], ap_mac[3], ap_mac[4], ap_mac[5],
-                ap_ssid, WIFI_CHANNEL, TARGET_HZ);
+                ap_ssid, cur_channel, TARGET_HZ);
+}
+
+static bool valid_channel(uint8_t ch) { return ch == 1 || ch == 6 || ch == 11; }
+
+// Channel saved by the last scan, or DEFAULT_CHANNEL
+static uint8_t load_channel() {
+  prefs.begin("csi_tx", true);
+  uint8_t ch = prefs.getUChar("ch", DEFAULT_CHANNEL);
+  prefs.end();
+  return valid_channel(ch) ? ch : DEFAULT_CHANNEL;
+}
+
+static void save_channel(uint8_t ch) {
+  prefs.begin("csi_tx", false);
+  prefs.putUChar("ch", ch);
+  prefs.end();
+}
+
+// (Re)starts the soft AP on `ch` with the settings CSI needs and rebinds the
+// UDP sockets. Also used after a scan, which leaves the radio in STA mode.
+static void start_ap(uint8_t ch) {
+  cur_channel = ch;
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP(ap_ssid, AP_PASS, ch, 0);
+  esp_wifi_set_bandwidth(WIFI_IF_AP, WIFI_BW_HT20);
+  esp_wifi_set_ps(WIFI_PS_NONE);
+
+  // Pin the PHY rate to MCS0 so every frame is OFDM/HT and carries an LTF
+  esp_err_t r = esp_wifi_config_80211_tx_rate(WIFI_IF_AP, WIFI_PHY_RATE_MCS0_LGI);
+  Serial.printf("# force tx rate MCS0_LGI -> %s\n", r == ESP_OK ? "ok" : "FAILED");
+  if (r != ESP_OK) Serial.println("# WARNING: rate not forced, CSI may not be generated");
+
+  udp_ping.stop();
+  udp_hello.stop();
+  udp_ping.begin(PING_PORT);
+  udp_hello.begin(HELLO_PORT);
 }
 
 void setup() {
@@ -62,17 +103,7 @@ void setup() {
   esp_wifi_get_mac(WIFI_IF_AP, ap_mac);
   snprintf(ap_ssid, sizeof(ap_ssid), SSID_PREFIX "%02X%02X%02X", ap_mac[3], ap_mac[4], ap_mac[5]);
 
-  WiFi.softAP(ap_ssid, AP_PASS, WIFI_CHANNEL, 0);
-  esp_wifi_set_bandwidth(WIFI_IF_AP, WIFI_BW_HT20);
-  esp_wifi_set_ps(WIFI_PS_NONE);
-
-  // Pin the PHY rate to MCS0 so every frame is OFDM/HT and carries an LTF
-  esp_err_t r = esp_wifi_config_80211_tx_rate(WIFI_IF_AP, WIFI_PHY_RATE_MCS0_LGI);
-  Serial.printf("# force tx rate MCS0_LGI -> %s\n", r == ESP_OK ? "ok" : "FAILED");
-  if (r != ESP_OK) Serial.println("# WARNING: rate not forced, CSI may not be generated");
-
-  udp_ping.begin(PING_PORT);
-  udp_hello.begin(HELLO_PORT);
+  start_ap(load_channel());
 
   print_info();
   Serial.printf("# ap ip = %s, waiting for HELLO from the receiver\n",

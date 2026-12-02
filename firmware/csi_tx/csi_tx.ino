@@ -20,12 +20,15 @@
  *     nothing saved it is DEFAULT_CHANNEL. See firmware/docs/channel-select-design.md.
  *
  * Serial (115200): lines starting with '#' are info; 'STAT,...' once a second.
+ * Command: 'SCAN' + newline listens on ch 1/6/11, moves to the least busy one
+ * and saves it. Do it once per room at installation, never while recording.
  */
 
 #include <WiFi.h>
 #include <WiFiUdp.h>
 #include <esp_wifi.h>
 #include <Preferences.h>
+#include <atomic>
 
 // ------------------------------------------------------------------ config
 #define SSID_PREFIX     "CSI_TX_"
@@ -36,6 +39,7 @@
 #define TARGET_HZ       100
 #define SERIAL_BAUD     115200
 #define INFO_EVERY_S    10
+#define SCAN_LISTEN_MS  1000     // per channel, when choosing a channel
 
 static const uint32_t PERIOD_US = 1000000UL / TARGET_HZ;
 
@@ -94,6 +98,96 @@ static void start_ap(uint8_t ch) {
   udp_hello.begin(HELLO_PORT);
 }
 
+// ------------------------------------------------------------------ channel scan
+// How busy a channel is: the airtime of every frame heard while listening,
+// estimated from its length and PHY rate. Counting APs is the wrong measure:
+// an idle AP costs nothing, one busy neighbour fills the channel.
+
+// Mbit/s x10 by wifi_phy_rate_t code (non-HT); 0 = unused code
+static const uint16_t LEGACY_MBPS_X10[16] = {10, 20, 55, 110, 0, 20, 55, 110,
+                                             480, 240, 120, 60, 540, 360, 180, 90};
+// Mbit/s x10 for HT MCS 0-7, 20 MHz, long guard interval
+static const uint16_t HT_MBPS_X10[8] = {65, 130, 195, 260, 390, 520, 585, 650};
+static std::atomic<uint32_t> heard_airtime_us{0};
+
+static uint32_t frame_airtime_us(const wifi_pkt_rx_ctrl_t &c) {
+  uint32_t mbps_x10 = 0;
+  if (c.sig_mode == 0) {
+    mbps_x10 = LEGACY_MBPS_X10[c.rate & 0x0F];
+  } else if (c.sig_mode == 1) {
+    mbps_x10 = HT_MBPS_X10[c.mcs % 8] * (c.mcs / 8 + 1);   // MCS 8-15: two streams
+    if (c.cwb) mbps_x10 *= 2;
+  }
+  if (mbps_x10 == 0) mbps_x10 = 10;                        // unknown: assume 1 Mbit/s
+  return 20 + (uint32_t)c.sig_len * 80 / mbps_x10;         // 20 us preamble
+}
+
+// Runs in the Wi-Fi driver task: count only
+static void promisc_cb(void *buf, wifi_promiscuous_pkt_type_t type) {
+  const wifi_promiscuous_pkt_t *p = (const wifi_promiscuous_pkt_t *)buf;
+  heard_airtime_us += frame_airtime_us(p->rx_ctrl);
+}
+
+// Listens on 1, 6 and 11, moves the AP to the least busy one and saves it.
+// The receiver loses the link while this runs and rejoins on the new channel.
+static uint8_t scan_quietest() {
+  static const uint8_t CHANNELS[3] = {1, 6, 11};
+  uint8_t busy[3];
+
+  Serial.printf("# SCAN: listening %d ms per channel\n", SCAN_LISTEN_MS);
+  have_rx = false;
+  WiFi.softAPdisconnect(true);
+  WiFi.mode(WIFI_STA);
+  WiFi.disconnect();
+
+  wifi_promiscuous_filter_t filt = {.filter_mask = WIFI_PROMIS_FILTER_MASK_ALL};
+  esp_wifi_set_promiscuous_filter(&filt);
+  esp_wifi_set_promiscuous_rx_cb(&promisc_cb);
+  esp_wifi_set_promiscuous(true);
+  for (int i = 0; i < 3; i++) {
+    esp_wifi_set_channel(CHANNELS[i], WIFI_SECOND_CHAN_NONE);
+    heard_airtime_us = 0;
+    delay(SCAN_LISTEN_MS);
+    uint32_t pct = heard_airtime_us.load() / (SCAN_LISTEN_MS * 10UL);
+    busy[i] = pct > 100 ? 100 : (uint8_t)pct;
+    Serial.printf("# ch %2d: busy %u %%\n", CHANNELS[i], busy[i]);
+  }
+  esp_wifi_set_promiscuous(false);
+
+  // Least busy wins; on a tie stay where we are if we can, else the lowest
+  int best = 0;
+  for (int i = 1; i < 3; i++) {
+    if (busy[i] < busy[best] ||
+        (busy[i] == busy[best] && CHANNELS[i] == cur_channel)) best = i;
+  }
+  uint8_t ch = CHANNELS[best];
+  save_channel(ch);
+  start_ap(ch);
+  Serial.printf("# SCAN: chose ch %d, saved\n", ch);
+  print_info();
+  return ch;
+}
+
+// ------------------------------------------------------------------ serial commands
+static char    cmd_buf[16];
+static uint8_t cmd_len = 0;
+
+// "SCAN" + newline: pick the quietest channel (CR is ignored, so CRLF works)
+static void poll_serial_commands() {
+  while (Serial.available()) {
+    char c = (char)Serial.read();
+    if (c == '\r') continue;
+    if (c != '\n') {
+      if (cmd_len < sizeof(cmd_buf) - 1) cmd_buf[cmd_len++] = c;
+      continue;
+    }
+    cmd_buf[cmd_len] = 0;
+    cmd_len = 0;
+    if (strcmp(cmd_buf, "SCAN") == 0) scan_quietest();
+    else if (cmd_buf[0]) Serial.printf("# unknown command: %s\n", cmd_buf);
+  }
+}
+
 void setup() {
   Serial.begin(SERIAL_BAUD);
   delay(300);
@@ -115,6 +209,8 @@ void setup() {
 }
 
 void loop() {
+  poll_serial_commands();
+
   // HELLO tells us the receiver's IP, so we can unicast to it
   int sz = udp_hello.parsePacket();
   if (sz > 0) {

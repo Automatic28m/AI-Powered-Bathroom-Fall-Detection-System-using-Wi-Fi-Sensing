@@ -1,0 +1,19 @@
+[Unit]
+Description=FallWatch CSI Serial-to-UDP Gateway
+After=network-online.target time-sync.target
+Wants=network-online.target time-sync.target
+
+[Service]
+Type=simple
+User=fallwatch-gw
+SupplementaryGroups=dialout
+WorkingDirectory=/home/fallwatch-gw/gateway
+EnvironmentFile=-/etc/csi-gateway.conf
+ExecStart=/usr/bin/python3 -m csi_gateway.main
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -57,9 +57,10 @@ def _format_mac(mac: bytes) -> str:
 
 def _log_stats(fw: Forwarder, label: str = "stats") -> None:
     log.info(
-        "%s: frames=%d sent=%d send_errors=%d checksum_errors=%d rx_mac=%s",
+        "%s: frames=%d duplicates=%d sent=%d send_errors=%d checksum_errors=%d rx_mac=%s",
         label,
         fw.frames_read,
+        fw.duplicates,
         fw.sent,
         fw.send_errors,
         fw.checksum_errors,

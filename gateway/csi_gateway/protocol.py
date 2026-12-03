@@ -15,6 +15,7 @@ SERIAL_HDR_FMT = "<BBHHIbBH"  # version, flags, uart_seq, rx_seq, t_us, rssi, ch
 CSI_MAX_LEN = 384
 FLAG_FIRST_WORD_INVALID = 0x01
 FLAG_RETRY = 0x02
+WIFI_SEQ_MOD = 4096  # 802.11 sequence numbers are 12 bits
 
 # UDP v1 packet (Design.md §6.1: Gateway -> AI service)
 UDP_MAGIC = b"CS"

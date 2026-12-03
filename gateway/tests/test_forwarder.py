@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from csi_gateway.forwarder import Forwarder
-from csi_gateway.protocol import SerialFrame, decode_udp_packet, encode_serial_frame
+from csi_gateway.protocol import FLAG_RETRY, SerialFrame, decode_udp_packet, encode_serial_frame
 
 INFO_LINE = (
     b"#INFO,fw=csi_rx,frame_ver=2,rx_mac=90:e5:b1:d0:ba:98,"
@@ -72,3 +72,80 @@ def test_checksum_errors_are_counted() -> None:
     fw.feed(bytes(corrupted))
     assert fw.checksum_errors == 1
     assert fw.frames_read == 0
+
+
+def _encode_frames(specs: list[tuple[int, int, int]]) -> bytes:
+    """Build serial stream from list of (rx_seq, flags, t_us)."""
+    return b"".join(
+        encode_serial_frame(SerialFrame(flags, idx, rx_seq, t_us, -40, 6, bytes(128)))
+        for idx, (rx_seq, flags, t_us) in enumerate(specs)
+    )
+
+
+def test_drops_adjacent_and_non_adjacent_duplicate_rx_seq() -> None:
+    out: list[bytes] = []
+    fw = Forwarder(out.append, clock_us=lambda: 0)
+    stream = _encode_frames(
+        [
+            (100, 0, 0),
+            (100, FLAG_RETRY, 10_000),  # adjacent duplicate -> drop
+            (101, 0, 20_000),
+            (102, 0, 30_000),
+            (100, FLAG_RETRY, 40_000),  # non-adjacent duplicate -> drop
+        ]
+    )
+    fw.feed(stream)
+    assert fw.frames_read == 5
+    assert fw.duplicates == 2
+    assert fw.sent == 3
+    assert fw.seq == 3
+    assert len(out) == 3
+
+
+def test_forwards_unseen_retry_flagged_frame() -> None:
+    out: list[bytes] = []
+    fw = Forwarder(out.append, clock_us=lambda: 0)
+    stream = _encode_frames(
+        [
+            (100, 0, 0),
+            (101, FLAG_RETRY, 10_000),  # first attempt lost over air; retry is the only copy
+        ]
+    )
+    fw.feed(stream)
+    assert fw.duplicates == 0
+    assert fw.sent == 2
+    assert len(out) == 2
+
+
+def test_forwards_late_out_of_order_frame_across_wrap_and_drops_its_repeat() -> None:
+    out: list[bytes] = []
+    fw = Forwarder(out.append, clock_us=lambda: 0)
+    stream = _encode_frames(
+        [
+            (4094, 0, 0),
+            (0, 0, 10_000),
+            (4095, FLAG_RETRY, 20_000),  # late unseen frame across 4096 wrap -> keep
+            (4095, FLAG_RETRY, 25_000),  # repeat of late frame -> drop
+            (1, 0, 30_000),
+        ]
+    )
+    fw.feed(stream)
+    assert fw.duplicates == 1
+    assert fw.sent == 4
+    assert fw.seq == 4
+
+
+def test_tx_reboot_resets_dedupe_window() -> None:
+    out: list[bytes] = []
+    fw = Forwarder(out.append, clock_us=lambda: 0)
+    stream = _encode_frames(
+        [
+            (3000, 0, 0),
+            (7, 0, 10_000),  # Tx rebooted
+            (7, FLAG_RETRY, 20_000),  # duplicate after reboot -> drop
+            (8, 0, 30_000),
+        ]
+    )
+    fw.feed(stream)
+    assert fw.duplicates == 1
+    assert fw.sent == 3

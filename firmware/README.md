@@ -24,6 +24,58 @@ Each transmitter names its AP `CSI_TX_<last 3 bytes of its MAC>`. On first boot 
 
 To pair again (new transmitter, or the wrong one was picked): power both boards with only the right transmitter nearby, then send `PAIR` followed by a newline to the receiver's serial port. It forgets the old pairing, restarts and pairs again.
 
+## Choosing the channel
+
+The transmitter uses channel 6 until told otherwise. A busy channel shows up as frame loss and
+bursts of late frames in episodes of 1–3 minutes (soak test, 2026-12-02). In a new room, pick the
+quietest of channels 1, 6 and 11 **once, at installation, never while recording**:
+
+- **Laptop:** open the transmitter's serial port (115200 baud, any line ending), type `SCAN`.
+- **No laptop:** wait until LED 48 blinks yellow (booted), then hold **BOOT** for 3 s.
+
+The transmitter listens about 1 s per channel, estimates how much airtime other devices use,
+moves to the least busy channel and saves it in flash, so it survives power cuts:
+
+```
+# SCAN: listening 1000 ms per channel
+# ch  1: busy 5 %
+# ch  6: busy 8 %
+# ch 11: busy 6 %
+# SCAN: chose ch 1, saved
+```
+
+The busy figure counts only frames the board can decode, so it reads low; compare the channels with
+each other rather than with other tools. On a tie it stays on its current channel.
+
+Known blind spot: the ESP32-S3 cannot decode Wi-Fi 6 (802.11ax) data frames, so a channel carrying
+heavy Wi-Fi 6 traffic can read as quiet (only its legacy beacons and ACKs are counted). If the link is
+still poor after a scan, check the channels with a phone Wi-Fi analyser as well. The measure has not yet
+been checked against a channel known to be busy.
+
+The receiver follows by itself: when its saved channel misses, the Wi-Fi driver finds the paired
+BSSID on any channel, and the receiver prints `# tx moved to ch N (was M), saved`. The link is down
+for about 10–15 s (measured: 11 s). It never joins another `CSI_TX_*` AP.
+
+**Do not hold BOOT while plugging the board in**: that starts the ROM download mode (LED 48 stays
+off). Unplug and plug in again without the button.
+
+Transmitter LED 48 (dim; the power LED is green, so the status LED never is):
+
+| LED 48 | Meaning |
+|---|---|
+| off | booting, or download mode |
+| yellow, slow blink | AP up, waiting for the receiver; BOOT may be held now |
+| blue, steady | receiver joined, sending at 100 Hz |
+| purple | scanning |
+| white, N blinks | channel N chosen |
+
+Flashing a `*.merged.bin` writes the whole flash, including the saved channel and the receiver's
+pairing: after a flash the transmitter is back on channel 6 and the receiver pairs again.
+
+The transmitter board has two USB-C ports. Logs and flashing use the one with the CH343 chip
+(`USB-Enhanced-SERIAL CH343`); the other is the chip's own USB (`USB Serial Device`), which powers
+the board but shows no output from this firmware.
+
 ## Serial output of the receiver
 
 Binary frames (version 2) and text lines starting with `#`. The frame layout is at the top of `csi_rx/csi_rx.ino`. The fields that matter most:
@@ -37,7 +89,7 @@ Binary frames (version 2) and text lines starting with `#`. The frame layout is 
 
 Every 10 s the receiver prints `#INFO,...,rx_mac=...,tx_ssid=...,tx_bssid=...,ch=...`. The gateway reads `rx_mac` from it for the UDP header (`docs/Design.md` §6.1). Once a second it prints `#STAT,uptime_s,cb/s,kept/s,sent/s,qdrop/s,rssi`.
 
-The transmitter prints `STAT,uptime_s,sent/s,fail/s,sta,rx_ip` once a second and `#INFO` every 10 s, at 115200 baud.
+The transmitter prints `STAT,uptime_s,sent/s,fail/s,sta,rx_ip` once a second and `#INFO` (with the channel in use) every 10 s, at 115200 baud. It accepts one command, `SCAN` (see above).
 
 ## Build and flash
 

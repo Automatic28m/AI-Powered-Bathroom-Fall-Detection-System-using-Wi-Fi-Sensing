@@ -198,6 +198,16 @@ static void on_connected() {
                 filter_bssid[0], filter_bssid[1], filter_bssid[2],
                 filter_bssid[3], filter_bssid[4], filter_bssid[5]);
 
+  // The transmitter can move channel (its SCAN command). When the saved channel
+  // misses, the driver scans every channel for our BSSID by itself; remember
+  // where it was found so #INFO is right and the next join goes straight there.
+  uint8_t ch = (uint8_t)WiFi.channel();
+  if (ch != 0 && ch != pair_cfg.channel) {
+    Serial.printf("# tx moved to ch %d (was %d), saved\n", ch, pair_cfg.channel);
+    pair_cfg.channel = ch;
+    save_pairing();
+  }
+
   udp_hello.stop();                        // fresh socket after a rejoin
   udp_hello.begin(HELLO_PORT);
   t_hello_ms = millis() - HELLO_EVERY_MS;  // send HELLO on the next loop

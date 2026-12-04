@@ -9,7 +9,9 @@ All UI must follow these tokens. Colors, radii, and shadows come from here.
 
 | Item | Value |
 |---|---|
-| Product name | `FallWatch.` (ระบบตรวจจับการล้มอัจฉริยะด้วยคลื่นไวไฟ) |
+| Product name | `FallWatch.` |
+| Tagline | ระบบตรวจจับการล้มอัจฉริยะด้วยคลื่นไวไฟ (the same text under every logo) |
+| App icon | `web/app/icon.svg`: brand-green rounded square, white "F", yellow dot (like the logo on the green login panel) |
 | Audience | Thai caregivers (ญาติ/ผู้ดูแล) and system admins (ผู้ดูแลระบบ) |
 | Tone | Light, clean, calm, trustworthy. Clear alert hierarchy when a fall happens. |
 | Theme mode | **Light mode only** (soft gray canvas `#f3f2f7` with crisp white cards `#ffffff`) |
@@ -96,7 +98,7 @@ const poppins = Poppins({ subsets: ['latin'], weight: ['700'], variable: '--font
 
 ```
 ┌──────────────┬───────────────────────────────────────────────┐
-│  White       │  Topbar: Search | 🔔 Alerts | 👤 สวัสดี, Name │
+│  White       │  Topbar: ● Live · Date | 🔔 | 👤 Name     │
 │  Sidebar     ├───────────────────────────────────────────────┤
 │  (w-64/72)   │  Page Header (Title + Subtitle + Filter)      │
 │              │  ───────────────────────────────────────────  │
@@ -108,7 +110,7 @@ const poppins = Poppins({ subsets: ['latin'], weight: ['700'], variable: '--font
 
 - **Sidebar:** `bg-white`, sticky `lg:w-72` on desktop, slide-out drawer on mobile.
 - **Active Nav Item:** `bg-[#00b074]/15 text-[#00b074] font-bold rounded-lg` + vertical green bar on the left edge (`w-1.5 bg-[#00b074] rounded-e-md`).
-- **Topbar:** Search input (`bg-[#fdfdfd] rounded-[14px]`), square tinted notification buttons (`size-11 rounded-[14px] bg-[#2d9cdb]/15` or `bg-[#ff5b5b]/15`) with floating circular count badge, and user profile dropdown.
+- **Topbar:** on the left, a live status pill: green "รับแจ้งเตือนสด" only when the page's SSE stream is open **and** the server is listening to the database (`LISTEN fall_events`), otherwise amber "กำลังเชื่อมต่อ…". It does not show sensor or ai-service health. Next to it, the current Bangkok date and time (hidden on small screens). No global search: each list page has its own search box. On the right, square tinted notification buttons (`size-11 rounded-[14px] bg-[#2d9cdb]/15` or `bg-[#ff5b5b]/15`) with floating circular count badge, and user profile dropdown.
 
 ### 4.2 Auth Layout (Login)
 
@@ -195,6 +197,7 @@ Split-screen layout (Sedap `auth-layout`):
 
 ### Admin Sidebar (`/admin`)
 - ภาพรวมระบบ (`/admin`)
+- ประวัติการล้ม (`/admin/falls`)
 - บัญชีผู้ใช้งาน (`/admin/accounts`)
 - ข้อมูลบ้าน (`/admin/houses`)
 - ข้อมูลห้องน้ำ (`/admin/bathrooms`)

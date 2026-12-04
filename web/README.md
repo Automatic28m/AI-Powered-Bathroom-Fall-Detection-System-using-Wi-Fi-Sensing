@@ -1,176 +1,100 @@
 # web — FallWatch. Next.js App
 
-The web app and API for **FallWatch.**, the bathroom fall detection system that uses Wi-Fi CSI
-(ระบบตรวจจับการล้มอัจฉริยะด้วยปัญญาประดิษฐ์จากคลื่นไวไฟ, Project C2, 1/2569).
-Admins manage accounts, houses, bathrooms and watchers. Users see their house and get email alerts when a fall happens.
+Web app and API for **FallWatch.**, a bathroom fall detection system that uses Wi-Fi CSI, with no cameras
+and no wearables (Project C2, 1/2569). Admins manage accounts, houses, bathrooms and watchers and see every
+fall live. Users see their own house and choose which bathrooms send them email alerts.
 
-**Owner:** พลกฤต สมทรง
+```
+ESP32 Tx ~~Wi-Fi~~> ESP32 Rx ─serial─> Pi gateway ─UDP─> AI service (DAPD + VLM) ─> PostgreSQL ─> this web app + email
+```
 
-## Progress
+**Owner:** พลกฤต สมทรง · **Team:** พัลลภ บุญเหลือ (AI, deployment), ศักดา เบ้าคำ (IoT) · **Advisors:** ดร.พชร ศรีมุกข์, ดร.อนุรักษ์ พรหมโคตร
+Docs: [`PRD`](../docs/PRD.md) · [`Design`](../docs/Design.md) · [`Schedule`](../docs/Schedule.md) · [`GIT_FLOW`](../docs/GIT_FLOW.md) · [`CONVENTIONS`](../docs/CONVENTIONS.md) · [`DesignSystem`](../docs/DesignSystem.md) · [`Wireframes`](../docs/Wireframes.md) · [**System overview (PDF, Thai)**](../docs/reports/Web_System_Overview.pdf)
 
-Plan from [`docs/Schedule.md`](../docs/Schedule.md) §2 (พลกฤต: web app + docs).
-**Current target: up to W2–W3, Prisma schema + migrations → M2.**
+## Status (2026-12-01)
 
-| Week | Task | Status |
-|---|---|---|
-| W1 | `GIT_FLOW.md`, `CONVENTIONS.md`, repo setup | ✅ Done |
-| W1–W2 | `DesignSystem.md` + wireframes of the main pages | ✅ Done |
-| W2–W3 | Prisma schema + migrations → **M2** | ✅ Done and tested on PostgreSQL 16. Waiting for PR review. |
-| W3–W5 | Next.js setup, Better Auth, accounts pages (WA-1 to WA-5) | 🟡 Started early: Next.js setup and page shells only |
-| W5–W7 | Houses, bathrooms, baseline upload, watchers (WA-6 to WA-15) + audit logging → M5 | ⬜ Not started |
-| W8–W10 | Fall dashboard, history, chart, heatmap view, SSE (WA-16) | ⬜ Not started |
-| W9–W10 | User pages (WU-1 to WU-4) | ⬜ Not started |
-| W10 | Audit log page (WA-17) | ⬜ Not started |
-| W10–W11 | Test plan + web testing | ⬜ Not started |
+| Week    | Task (Schedule.md §2, พลกฤต)                                                   | Status                                                                     |
+| ------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| W1–W2   | `GIT_FLOW.md`, `CONVENTIONS.md`, repo setup, `DesignSystem.md`, wireframes     | ✅ Done; updated for the fall history page, status pill, tagline and icon  |
+| W2–W3   | Prisma schema + migrations → M2                                                | ✅ Done. `0002` + `0003` wait for review by พัลลภ, then M2 is frozen        |
+| W3–W7   | Login, roles, accounts, houses, bathrooms, baselines, watchers (WA-1 to WA-15) | ✅ Done. M5 once the PR is merged                                          |
+| W8–W10  | Fall dashboard, history, chart, heatmap, SSE live updates (WA-16)              | ✅ Done on fake fall data (`7ae4272`)                                      |
+| W9–W10  | User pages (WU-1 to WU-4)                                                      | ✅ Done (`7ae4272`)                                                        |
+| W10     | Audit log page (WA-17)                                                         | ✅ Done                                                                    |
+| W10–W11 | Test plan + web testing                                                        | 🟡 `npm run test:e2e`: 112/112 pass; the test plan document is not written |
+| W1–W15  | Report chapters                                                                | 🟡 Chapter 1 done; chapter 2 overdue; chapters 3–5 to do                   |
+| W13–W15 | Slides                                                                         | ⬜ Not due yet                                                             |
 
-### What's done
+Every web requirement in the PRD is built and pushed on `docs/web-design-system`. Fall data is fake until ai-service
+writes real `fall_events` ([Fake falls](#fake-falls-for-testing)); the web needs no change then. Emails (WU-5) come from ai-service.
 
-**W1: repo setup and team docs**
-- [`GIT_FLOW.md`](../docs/GIT_FLOW.md) and [`CONVENTIONS.md`](../docs/CONVENTIONS.md) are written. The code follows them, and TODOs are written as `TODO(name): ...`.
-- `web/` has `.gitignore`, `.editorconfig` (UTF-8, LF, 2 spaces) and `.gitattributes` (LF on every OS).
-- Prettier, ESLint and `jsconfig.json` (the `@/` import path) are set up.
-
-**W1–W2: design**
-- [`DesignSystem.md`](../docs/DesignSystem.md) covers colors, fonts (Noto Sans Thai, Barlow, Poppins), layout, buttons, badges, stat cards, tables and the fall alert banner. It's adapted from the **Sedap** template (MIT), which sits in `sedap/` for reference and isn't committed.
-- [`Wireframes.md`](../docs/Wireframes.md) has a layout for every page: login, admin dashboard, accounts, houses, bathrooms, watchers, audit log, user home, alert settings and the heatmap modal.
-
-**W2–W3: database (M2)**
-- [`prisma/schema.prisma`](prisma/schema.prisma) has all 9 tables from [`Design.md`](../docs/Design.md) §5.1: `accounts`, `houses`, `bathrooms`, `baselines`, `bathroom_watchers`, `fall_events`, `alert_deliveries`, `audit_logs` and `settings`. It also has the Better Auth tables `sessions`, `auth_accounts` and `verifications`.
-- [`prisma/migrations/0001_init`](prisma/migrations/0001_init/migration.sql) creates the tables, the indexes on `fall_events(bathroom_id, detected_at DESC)` and `audit_logs(created_at DESC)`, and the `pg_notify('fall_events', id)` trigger used for real-time updates (SSE).
-- [`prisma/seed.mjs`](prisma/seed.mjs) adds the default settings: `window_s`, `hop_s`, `confidence_threshold`, `cooldown_s` and `recalibration_months` = 6.
-- Differences from `Design.md` §5.1, to raise in the M2 review:
-  - Passwords are hashed by Better Auth and stored in `auth_accounts.password`, not in `accounts`.
-  - An admin can delete another admin (WA-2). `audit_logs.actor_id` and `baselines.uploaded_by` become NULL instead of blocking the delete, and each audit row keeps `details.actorUsername`.
-  - Calibration status isn't stored. It's worked out from `last_calibrated_at` + `recalibration_months` (WA-11).
-
-**Started early (W3–W5)**
-- The app shell (sidebar + topbar) and the menus for both roles.
-- Page shells for `/login`, `/admin` and `/home`. These are UI only: no data yet, and **you can't log in yet**.
-
-### Scope check (Chapter 1 §1.3.3 and §1.3.6)
-
-The schema was tested on PostgreSQL 16. Each scope item was run as real queries, inside a transaction that was rolled back afterwards. **20/20 passed.**
-
-| Scope (Chapter 1) | Covered by | Test |
-|---|---|---|
-| Add admin: username, password, full name, phone, email | `accounts` + `auth_accounts.password` | ✅ |
-| Delete another admin, but not yourself | Deleting works and history is kept (`SET NULL`). The "not yourself" rule goes in the API. | ✅ |
-| Add user, also with an address | `accounts.address` | ✅ |
-| List users: username, email, house, number of bathrooms watched, date added | `accounts` + `house` + count of `bathroom_watchers` | ✅ |
-| Turn a user account on or off | `accounts.is_active` | ✅ |
-| Add, view and edit a house: name, address, date added, number of bathrooms, users | `houses` | ✅ |
-| Add and edit a bathroom: name, Rx MAC, baseline file. A MAC can't be used twice. | `bathrooms.rx_mac` (unique) + `baselines` | ✅ |
-| "ควรปรับเทียบใหม่" after 6 months | `last_calibrated_at` + `settings.recalibration_months` | ✅ |
-| Link a user to a house, choose which bathrooms they watch, change or remove a pairing | `accounts.house_id`, `bathroom_watchers` | ✅ |
-| Dashboard: at least 10 latest falls, 7-day chart, history with date, house, bathroom and heatmap | `fall_events` + index `(bathroom_id, detected_at DESC)` | ✅ |
-| View and filter the audit log by who, action type and date | `audit_logs` + index `(created_at DESC)` | ✅ |
-| User logs in with username or email | `username` and `email` are both unique | ✅ |
-| User overview: bathrooms watched, family in the same house, at least 10 latest falls | `bathroom_watchers`, `accounts.house_id`, `fall_events` | ✅ |
-| User sees alert status per bathroom and turns it on or off | `bathroom_watchers.alerts_enabled` | ✅ |
-| Email alert when a fall happens | `alert_deliveries` (`channel` = `email`) | ✅ |
-| VLM result: 2 states with a confidence value (§1.3.3) | `fall_events.confidence`, `result`, `model_version` | ✅ |
-| Real-time dashboard updates | trigger `pg_notify('fall_events', id)`: notification received on insert | ✅ |
-
-### Left to finish M2
-
-- [x] Run `npx prisma migrate dev` against a real PostgreSQL. The migration applied, and the database matches `schema.prisma` with no drift.
-- [ ] Open a PR into `develop` and get it reviewed by **พัลลภ + พลกฤต** (required for `prisma/`, `GIT_FLOW.md` §4).
-
-### Next (W3–W5)
-
-- Set up Better Auth in `lib/auth.js`: numeric IDs, `user.fields.name → fullName`, and the username plugin so users can log in with a username or email (WU-1).
-- Wire up the login form, check the session and role on `/admin` and `/home`, and seed the first admin account.
-- Build the accounts pages (WA-1 to WA-5).
+**Next:** (1) PRs into `develop`: `0002` + `0003` (→ M2), WA-1 to WA-15 + WA-17 (→ M5), W8–W10. (2) Agree with พัลลภ on
+relative `heatmap_path`, the `result` JSON, `alerts_enabled` and `NOTIFY baseline_changed`. (3) Chapter 2 (overdue), test plan, chapter 3.
 
 ## Stack
 
-| Item | Choice |
-|---|---|
-| Framework | Next.js 15, App Router |
-| Language | JavaScript (no TypeScript). JSDoc + zod for types. |
-| Auth | Better Auth |
-| ORM | Prisma 6 (schema in `prisma/schema.prisma`) |
-| UI | Tailwind CSS + components adapted from the Sedap template (MIT) + Recharts |
-| Real-time | Server-Sent Events (SSE) via PostgreSQL LISTEN/NOTIFY |
+Next.js 15.5 (App Router, JavaScript + JSDoc) · Better Auth 1.7 · Prisma 6.19 + PostgreSQL 16 · zod 4 ·
+Tailwind CSS + Sedap template (MIT) · Recharts · SSE over PostgreSQL `LISTEN/NOTIFY` (`pg`)
 
-## Folder layout
-
-```
-web/
-├─ app/
-│  ├─ (auth)/login/      Login page (WU-1)
-│  ├─ admin/             Admin pages (WA-*)
-│  ├─ home/              User pages (WU-*)
-│  └─ api/               Route handlers (see Design.md §6.2)
-├─ components/           Shared UI: AppShell, Sidebar, Topbar
-├─ lib/
-│  ├─ db.js              Prisma client singleton
-│  ├─ format.js          Date/time formatters (Asia/Bangkok)
-│  ├─ auth.js            Better Auth config (W3–W5)
-│  ├─ audit.js           Audit log helper (W5–W7)
-│  └─ validators/        Zod schemas for API inputs
-├─ prisma/
-│  ├─ schema.prisma      Single source of truth for the DB schema
-│  ├─ migrations/        SQL migrations
-│  └─ seed.mjs           Default rows for the settings table
-├─ public/               Static assets only (never heatmaps)
-└─ sedap/                Sedap template, for reference only (git-ignored)
-```
+| Folder        | What                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------ |
+| `app/admin/`  | Admin pages: dashboard, falls, accounts, houses, bathrooms, watchers, audit-log      |
+| `app/home/`   | User pages: my house, alerts                                                         |
+| `app/api/`    | JSON API (Design.md §6.2) + `events/stream` (SSE). Every route checks login and role |
+| `components/` | UI; `falls/` holds the SSE provider, alert banner, dashboard and heatmap modal       |
+| `lib/`        | Auth, session, API helpers, audit, validators (zod), fall stream                     |
+| `prisma/`     | `schema.prisma`, migrations, seeds and test-data scripts                             |
+| `tests/`      | `e2e.mjs`, the end-to-end test (`npm run test:e2e`)                                  |
 
 ## How to run
 
-Needs Node.js 20+ and PostgreSQL 16 (local, or in Docker).
+Needs Node.js 20+ and Docker Desktop.
 
 ```bash
-# Install dependencies
 npm install
-
-# Set up environment variables
-cp .env.example .env
-# → fill in DATABASE_URL, BETTER_AUTH_SECRET, etc.
-
-# Create the tables and seed the settings
-npx prisma migrate dev
-npx prisma db seed
-
-# Start the dev server → http://localhost:3000
-npm run dev
-```
-
-A quick local database with Docker:
-
-```bash
+cp .env.example .env                 # then fill it in, see below
 docker run -d --name fallwatch-db -p 5432:5432 \
   -e POSTGRES_USER=user -e POSTGRES_PASSWORD=password -e POSTGRES_DB=fallwatch postgres:16
+npx prisma migrate dev               # tables
+npx prisma db seed                   # default settings + first admin from SEED_ADMIN_*
+npm run db:seed:test                 # test accounts, test house and fake falls (local only)
+npm run dev                          # → http://localhost:3000
 ```
 
-For now the pages run without a database. Only the Prisma commands need one. Until login is built, open `/admin` or `/home` directly to see the pages.
+After a restart: open Docker Desktop, `docker start fallwatch-db`, then `npm run dev`. Stop with Ctrl+C.
+Don't run `npm run build` while `npm run dev` is running (they share `.next/`). On `Cannot find module './...js'`, stop, delete `.next/`, start again.
 
-**Changing the schema:** edit `schema.prisma`, run `npx prisma migrate dev --name <change>`, and open a PR reviewed by พัลลภ + พลกฤต. Never edit a migration after it's merged.
+| Role  | Username    | Password    | Lands on |
+| ----- | ----------- | ----------- | -------- |
+| Admin | `testadmin` | `123456789` | `/admin` |
+| User  | `testuser`  | `123456789` | `/home`  |
 
-## Environment variables
+Username or email (`testadmin@fallwatch.local`) both work; 5 wrong tries lock login for a minute. Local development only.
 
-See `.env.example` for the full list. Required:
+### Fake falls for testing
 
-| Variable | Description |
-|---|---|
-| `DATABASE_URL` | PostgreSQL connection string |
-| `BETTER_AUTH_SECRET` | Random secret for session signing |
-| `NEXT_PUBLIC_APP_URL` | Public base URL (e.g. https://your-domain.com) |
+`npm run db:seed:test` makes 15 fake falls over the last 7 days, with heatmap-like PNGs in
+`DATA_DIR/heatmaps/`. `npm run db:fall:test` adds one fall **now**: keep `/admin` or `/home` open to see the red
+banner arrive live. Fake rows have `model_version = 'test-seed'` and are the only rows these scripts remove.
 
-## Code conventions
+**End-to-end test:** with the app running and the test accounts seeded, `npm run test:e2e` runs 112 checks
+(WU-1 to WU-4, WA-1 to WA-17, roles, SSE, security) and removes everything it creates. It locks login for a minute at the end.
 
-See [`docs/CONVENTIONS.md`](../docs/CONVENTIONS.md) §4 (JavaScript) and §5 (Database). Run `npm run lint` and `npm run format` before each commit.
+## Environment variables (`.env`)
 
-Key rules:
-- Server Components by default. `"use client"` only for state, events or SSE.
-- Check the session and role on the server in every API route handler.
-- Validate all inputs with zod.
-- Every DB write includes an `audit_logs` row in the same transaction.
-- Never put secrets in `NEXT_PUBLIC_*` env vars.
+| Variable              | Value                                                                      |
+| --------------------- | -------------------------------------------------------------------------- |
+| `DATABASE_URL`        | `postgresql://user:password@localhost:5432/fallwatch`                      |
+| `BETTER_AUTH_SECRET`  | Random, 32+ characters (`openssl rand -hex 32`)                            |
+| `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` locally; the public HTTPS URL on the server        |
+| `DATA_DIR`            | `./data` on Windows; `/data` (volume shared with ai-service) on the server |
+| `SEED_ADMIN_*`        | Username, password, email (+ optional full name, phone) of the first admin |
 
-## Credits
+## Rules
 
-The UI is adapted from the **Sedap** admin dashboard template, Copyright (c) 2026 Hummingbird UI, distributed by ThemeWagon under the MIT License.
-The free version requires credit, so the app shows a ThemeWagon credit link in the sidebar and on the login page. Don't remove it.
-The full license text is in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). The template itself (`sedap/`) is kept for reference only and isn't committed.
+Branch off `develop`, Conventional Commits (`feat(web): ...`), PR into `develop` ([`GIT_FLOW.md`](../docs/GIT_FLOW.md)).
+Changes to `prisma/` need พัลลภ + พลกฤต. Run `npm run lint` and `npm run format` before committing. Check the role
+on the server in every route, validate input with zod, and write an `audit_logs` row in the same transaction as each change.
+
+**Credits:** UI adapted from the **Sedap** template, © 2026 Hummingbird UI, distributed by ThemeWagon (MIT). The free
+version requires credit, so the ThemeWagon link in the sidebar and login page must stay. License: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

@@ -328,8 +328,8 @@ void setup() {
   cfg.stbc_htltf2_en    = false;
   cfg.ltf_merge_en      = false;
   cfg.channel_filter_en = true;
-  cfg.manu_scale        = false;
-  cfg.shift             = 0;
+  cfg.manu_scale        = true;
+  cfg.shift             = 3;
   esp_wifi_set_csi_config(&cfg);
   esp_wifi_set_csi_rx_cb(&csi_cb, NULL);
   esp_wifi_set_csi(true);

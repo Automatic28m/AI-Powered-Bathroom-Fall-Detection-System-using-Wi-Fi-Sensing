@@ -80,6 +80,22 @@ banner arrive live. Fake rows have `model_version = 'test-seed'` and are the onl
 **End-to-end test:** with the app running and the test accounts seeded, `npm run test:e2e` runs 112 checks
 (WU-1 to WU-4, WA-1 to WA-17, roles, SSE, security) and removes everything it creates. It locks login for a minute at the end.
 
+## On the server
+
+The edge server runs Ubuntu with rootless Docker, and our host ports are 8100–8199 ([`Design.md`](../docs/Design.md) §9).
+The commands above are for local development. On the server the web app is published on `127.0.0.1:8100`
+(public at `https://aiotserver.tail8b4adf.ts.net:8443`) and PostgreSQL on `127.0.0.1:8132`.
+The deployment files are in [`infra/`](../infra). On the server, copy `infra/.env.example` to `infra/.env`, fill it in,
+then run from `infra/`:
+
+```bash
+docker compose up -d --wait postgres
+docker compose run --rm tools        # creates the tables and the first admin
+docker compose up -d --build web
+```
+
+After pulling new code that has database migrations, build the tools image again first: `docker compose build tools`.
+
 ## Environment variables (`.env`)
 
 | Variable              | Value                                                                      |

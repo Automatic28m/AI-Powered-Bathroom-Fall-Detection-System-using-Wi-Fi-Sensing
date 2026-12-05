@@ -6,7 +6,7 @@
 //   event: status
 //   data:  { "live": true | false }  whether the server is really listening to the
 //          database. Sent first and on every change; the page shows "live" only when true.
-// A comment line is sent every 25 s so proxies (Cloudflare Tunnel) keep it open.
+// A comment line is sent every 25 s so proxies (Tailscale Funnel) keep it open.
 // `no-transform` stops Next.js from gzipping (and so buffering) the stream.
 import { db } from '@/lib/db'
 import { withApi } from '@/lib/api'

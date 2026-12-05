@@ -26,7 +26,7 @@ def test_loads_from_conf_file(tmp_path: Path) -> None:
 
 def test_env_and_cli_override_precedence(tmp_path: Path) -> None:
     conf = tmp_path / "csi-gateway.conf"
-    conf.write_text("CSI_SERVER_HOST=10.0.0.1\nCSI_SERVER_PORT=5005\n", encoding="utf-8")
+    conf.write_text("CSI_SERVER_HOST=10.0.0.1\nCSI_SERVER_PORT=8105\n", encoding="utf-8")
 
     cfg = load_config(
         config_path=conf,
@@ -35,6 +35,11 @@ def test_env_and_cli_override_precedence(tmp_path: Path) -> None:
     )
     assert cfg.server_host == "10.0.0.2"
     assert cfg.server_port == 5020
+
+
+def test_default_server_port_is_8105(tmp_path: Path) -> None:
+    cfg = load_config(config_path=tmp_path / "missing.conf", env={"CSI_SERVER_HOST": "10.0.0.1"})
+    assert cfg.server_port == 8105
 
 
 def test_missing_server_host_raises(tmp_path: Path) -> None:

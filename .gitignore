@@ -2,9 +2,3 @@
 .env
 .env.*
 !.env.example
-
-# Local tooling configs
-.claude/
-.agents/rules/
-GEMINI.md
-AGENTS.md

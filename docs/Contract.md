@@ -32,7 +32,7 @@ Our agreement on who does what and how we work together. If something here stops
 - Dataset split (70:15:15) and evaluation: accuracy, precision, recall, F1, false alarms per hour, inference time. Target: **≥ 85% accuracy**
 - Fall decision: saving fall events and heatmaps to the database
 - Email alerts when a fall is detected
-- Server setup: WSL2, Docker Compose, PostgreSQL, vLLM, Cloudflare Tunnel
+- Server setup: Ubuntu, Docker Compose (rootless), PostgreSQL, vLLM, Tailscale Funnel
 
 ### ศักดา: IoT
 - ESP32 Tx/Rx boards and firmware (2.4 GHz, ~100 Hz CSI sampling)

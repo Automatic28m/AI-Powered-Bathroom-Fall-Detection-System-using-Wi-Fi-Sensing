@@ -9,7 +9,7 @@ How the system is built. **What** it must do is in `PRD.md`. **Who** does each p
 ```
  BATHROOM                          LAB / LAN                                  INTERNET
 ┌───────────────────────┐     ┌──────────────────────────────────────────┐
-│ ESP32 Tx ~~Wi-Fi~~>   │     │ Edge Server (Windows 11 → WSL2 → Docker) │
+│ ESP32 Tx ~~Wi-Fi~~>   │     │ Edge Server (Ubuntu → rootless Docker)   │
 │        (person)       │     │                                          │
 │ ESP32 Rx              │     │  ┌──────────────┐   OpenAI-compatible    │
 │   │ UART ≥921600      │     │  │ ai-service   │──── HTTP ────┐         │
@@ -27,7 +27,7 @@ How the system is built. **What** it must do is in `PRD.md`. **Who** does each p
                               │  └──────────────┘    │ UI + API     │<───┼──────│ Browser   │
                               │                      └──────┬───────┘    │      └───────────┘
                               │  /data (files) <────────────┘            │          ▲
-                              │                      cloudflared ────────┼── HTTPS ─┘
+                              │                      Tailscale Funnel ───┼── HTTPS ─┘
                               └──────────────────────────────────────────┘
 ```
 
@@ -54,8 +54,8 @@ How the system is built. **What** it must do is in `PRD.md`. **Who** does each p
 | UI | Tailwind CSS + components adapted from the Sedap template (MIT), Recharts | See `DesignSystem.md` |
 | Real-time | PostgreSQL `LISTEN/NOTIFY` → Next.js **Server-Sent Events** | |
 | Email | **SMTP** (Gmail app password to start) via Python `smtplib` | 500 emails/day is plenty. Can move to Resend later. |
-| Deployment | **Docker Compose** inside **WSL2** (mirrored networking) | See §9 |
-| Public access | **Cloudflare Tunnel** (`cloudflared`) | HTTPS, no open ports, works behind the university NAT |
+| Deployment | **Docker Compose** with **rootless Docker** on **Ubuntu Server 26.04** | See §9 |
+| Public access | **Tailscale Funnel** | HTTPS on `:8443` → host port 8100. No router ports to open, works behind the university NAT |
 
 ## 3. Components and owners
 
@@ -66,7 +66,7 @@ How the system is built. **What** it must do is in `PRD.md`. **Who** does each p
 | vLLM setup, model training and evaluation | พัลลภ |
 | Next.js UI, API routes, auth | พลกฤต |
 | Prisma schema (DB) | พลกฤต writes it. พัลลภ reviews every change, because Python reads and writes the same tables. |
-| Docker Compose, WSL2, Cloudflare Tunnel | พัลลภ |
+| Docker Compose, Ubuntu server, Tailscale Funnel | พัลลภ |
 
 ## 4. Detection pipeline (ai-service)
 
@@ -155,7 +155,7 @@ Better Auth adds its own tables, named `sessions`, `auth_accounts` and `verifica
 | 26 | n | csi (int8 I/Q pairs, as the ESP32 gives them) |
 
 - One CSI frame per datagram. That's ~150–410 B, well under the MTU.
-- Server port: **UDP 5005** (LAN only).
+- Server port: **UDP 8105** (LAN only).
 - Owners: ศักดา + พัลลภ. Any change means bumping `version`.
 
 ### 6.2 Next.js API routes (`/api/...`)
@@ -213,30 +213,35 @@ All JSON. Errors come back as `{ "error": { "code": "...", "message": "..." } }`
 ## 9. Deployment and public access
 
 ```
-Windows 11 Pro
-└─ WSL2 Ubuntu (networkingMode=mirrored)  ← so UDP 5005 from the Pi reaches containers
+Ubuntu Server 26.04 (shared machine, our host ports: 8100–8199)
+└─ rootless Docker (user account, no sudo)
    └─ docker compose
-      ├─ postgres     5432  internal only
-      ├─ vllm         8000  internal only (GPU)
-      ├─ ai-service   UDP 5005 (LAN) + 8001 internal
-      ├─ web          3000  internal → exposed only through cloudflared
-      └─ cloudflared        outbound tunnel → https://<domain>
+      service      host port                container port
+      ├─ web         127.0.0.1:8100           3000   public only through Tailscale Funnel
+      ├─ ai-service  127.0.0.1:8101           8001   internal API
+      │              UDP 8105 (LAN)           8105   CSI from the gateway
+      ├─ vllm        127.0.0.1:8102           8000   GPU
+      └─ postgres    127.0.0.1:8132           5432
+
+Browser ─ HTTPS ─> https://aiotserver.tail8b4adf.ts.net:8443 ─ Tailscale Funnel ─> 127.0.0.1:8100
 ```
 
-- **WSL2 mirrored networking** (`.wslconfig`): without it, WSL2 sits behind NAT and the Pi's UDP packets can't reach the container. Also allow UDP 5005 in Windows Firewall, LAN profile only.
-- **Cloudflare Tunnel:** gives a public HTTPS URL without opening ports on the university network. A custom domain needs a domain on Cloudflare. For testing, a free `trycloudflare.com` quick tunnel works, but its URL changes on each run.
+- **Ports:** the server is shared, so only host ports 8100–8199 are ours. Containers talk to each other on the compose network using the container ports.
+- **UDP from the Pi:** publish `8105/udp` on the LAN. The gateway points at the server's LAN IP, so ask for a fixed address. Confirm with the server admin that UDP 8105 is open in the firewall.
+- **Tailscale Funnel:** already forwards public HTTPS on port 8443 to `127.0.0.1:8100`. No tunnel container or domain is needed.
+- **GPU:** needs the NVIDIA driver, `nvidia-container-toolkit` and a CDI device file (`/etc/cdi/nvidia.yaml`). Installing them needs a server admin. The GPU is shared, so agree on its use first.
 - **Only `web` is public.** PostgreSQL, vLLM, ai-service and UDP never face the internet.
-- **Uptime:** the site is up only while the lab PC is on. Set Windows to never sleep, and set Docker to start at login.
+- **Uptime:** the site is up only while the lab PC is on. Keep the machine from suspending, keep user lingering on (`loginctl enable-linger`), enable the user's Docker service, and set `restart: unless-stopped` on each container.
 
 ## 10. Security and privacy (public web app)
 
-- HTTPS everywhere, through Cloudflare.
+- HTTPS everywhere, through Tailscale Funnel.
 - Passwords hashed (Better Auth: scrypt/argon2). Sessions in httpOnly, secure cookies. No public sign-up.
 - Rate limiting on login.
 - A role check on **every** API route, done on the server, not just hidden in the UI.
 - Users can only see their own house's data. Every query is filtered by `house_id`.
 - Heatmap images go through an authorized route, never as static files.
-- Secrets (DB password, SMTP, Better Auth secret, tunnel token) live in `.env`, which is **never committed**. Commit a `.env.example` instead.
+- Secrets (DB password, SMTP, Better Auth secret) live in `.env`, which is **never committed**. Commit a `.env.example` instead.
 - **PDPA:** the system stores names, phones, emails and addresses. Collect only what the PRD needs, and get consent from volunteers and users. Nothing from inside the bathroom is stored except CSI and heatmaps, which aren't images of a person.
 - Back up PostgreSQL nightly (`pg_dump`) to a second disk or cloud drive.
 
@@ -256,8 +261,7 @@ Windows 11 Pro
 | # | Question | Owner |
 |---|---|---|
 | Q1 | **Which VLM?** Open. Candidates are in §13. | พัลลภ |
-| Q2 | Domain name for Cloudflare Tunnel (buy one, or use a quick tunnel for now) | team |
-| Q3 | Should the 6-month recalibration period be configurable in the UI? (It's already stored in `settings`.) | พลกฤต + พัลลภ |
+| Q2 | Should the 6-month recalibration period be configurable in the UI? (It's already stored in `settings`.) | พลกฤต + พัลลภ |
 
 **Decided:** the whole Next.js app (UI + API + auth) belongs to พลกฤต (see `Contract.md`).
 

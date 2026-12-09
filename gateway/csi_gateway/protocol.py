@@ -20,7 +20,7 @@ WIFI_SEQ_MOD = 4096  # 802.11 sequence numbers are 12 bits
 # UDP v1 packet (Design.md §6.1: Gateway -> AI service)
 UDP_MAGIC = b"CS"
 UDP_VERSION = 1
-UDP_PORT = 5005
+UDP_PORT = 8105
 UDP_HDR_FMT = "<2sBBIQ6sbBH"  # magic, version, flags, seq, timestamp_us, rx_mac, rssi, ch, csi_len
 UDP_HDR_LEN = 26
 GW_SEQ_MOD = 2**32

@@ -46,7 +46,7 @@ We review this at the **Tuesday 1:00 PM meeting**. If a task slips, update this 
 
 | Week | Task |
 |---|---|
-| W1–W2 | Server setup: WSL2 (mirrored networking), Docker, PostgreSQL, vLLM test serve |
+| W1–W2 | Server setup: Ubuntu, rootless Docker, PostgreSQL, vLLM test serve |
 | W1–W3 | Test the VLM candidates on the RTX 4070: does it serve, does LoRA train? (`Design.md` §13) |
 | W2–W3 | Review the Prisma schema with พลกฤต → **M2** |
 | W2–W5 | AI service: UDP ingest, ring buffer, filtering, DAPD heatmaps |
@@ -56,7 +56,7 @@ We review this at the **Tuesday 1:00 PM meeting**. If a task slips, update this 
 | W7–W10 | LoRA / QLoRA experiments → **M6** |
 | W8–W10 | Real-time pipeline: motion gate → VLM → fall event → NOTIFY |
 | W9–W10 | Email alerts (SMTP) + `alert_deliveries` |
-| W10–W11 | Cloudflare Tunnel + public deployment |
+| W10–W11 | Tailscale Funnel + public deployment |
 | W11–W12 | Evaluation run: accuracy, F1, false alarms/hr, latency → **M7** |
 
 ### พลกฤต: web app + docs
@@ -108,5 +108,5 @@ Server setup (W1) ─► AI service ingest ─► Real-time pipeline + email ─
 | Hardware delivery is late | Develop with any ESP32 on a desk. Install later. |
 | Not enough volunteers | Recruit friends and classmates early. Book sessions in W4. |
 | VLM accuracy < 85% | More LoRA data and augmentation. Fall back to a smaller or different candidate. Report vs R(2+1)D honestly. |
-| WSL2 / vLLM setup problems | Start in W1. It's the first thing พัลลภ does. |
+| GPU driver / vLLM setup problems | Start in W1. Ask the server admin early, since the driver needs admin rights. |
 | พลกฤต overloaded (web + docs) | Others write their technical report sections. Review the load at the Tuesday meeting. |

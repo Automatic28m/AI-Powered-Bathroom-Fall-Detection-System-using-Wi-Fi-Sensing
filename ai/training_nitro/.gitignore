@@ -1,0 +1,5 @@
+# training output written when WORK_DIR points inside this folder
+work/
+runs/
+cache/
+torch/

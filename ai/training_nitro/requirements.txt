@@ -1,0 +1,24 @@
+# Training PC: Acer Nitro AN515-47 (Windows 11, RTX 3050 Laptop 4 GB), Python 3.12.
+#
+# Install (keep the venv and every cache on D:, C: is almost full):
+#   py -3.12 -m venv D:\FallWatch\venv
+#   D:\FallWatch\venv\Scripts\activate
+#   set PIP_CACHE_DIR=D:\pip_cache
+#   set HF_HOME=D:\hf_cache
+#   pip install -r requirements.txt
+#
+# Check that PyTorch sees the GPU:
+#   python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
+#
+# The two CUDA 12.8 wheels below are Windows builds. On the MacBook or the Ubuntu server
+# install torch 2.9.0 / torchvision 0.24.0 from the default index instead.
+--extra-index-url https://download.pytorch.org/whl/cu128
+torch==2.9.0+cu128
+torchvision==0.24.0+cu128
+
+numpy>=2.0,<2.4
+scipy>=1.13
+pandas>=2.2
+matplotlib>=3.8
+pyserial==3.5
+psutil>=5.9

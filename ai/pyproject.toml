@@ -1,0 +1,22 @@
+[project]
+name = "fallwatch-ai"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy==2.4.6",
+    "scipy==1.17.1",
+    "pyserial==3.5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0", "ruff==0.17.6"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider --ignore-glob=**/._*"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["._*"]

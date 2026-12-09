@@ -47,30 +47,30 @@ DATASETS = [
 # ======================================================================================
 # 2. SETTINGS
 # ======================================================================================
-NORMALIZE_AMPLITUDE = True   # 13 * amp / row mean; v2 amplitude is about 4x v1
-ACTION_STARTS_S = [1.5, 2.0, 2.5]   # training windows (3 s each), seconds from the clip start
-EVAL_START_S = 2.0                  # the window used for validation and testing
-CONTROL_START_S = 0.0               # before the cue: used only for the control check
+NORMALIZE_AMPLITUDE = True  # 13 * amp / row mean; v2 amplitude is about 4x v1
+ACTION_STARTS_S = [1.5, 2.0, 2.5]  # training windows (3 s each), seconds from the clip start
+EVAL_START_S = 2.0  # the window used for validation and testing
+CONTROL_START_S = 0.0  # before the cue: used only for the control check
 WINDOW = 300
-MONITOR_HOP = 100                   # free_move clips: one window per second
+MONITOR_HOP = 100  # free_move clips: one window per second
 SPLIT = (0.70, 0.15, 0.15)
 
-CFG = dict(
-    batch_size=8,            # out of memory on 4 GB? use 4 and accum_steps 2
-    accum_steps=1,
-    max_epochs=30,
-    unfreeze_epoch=10,       # epochs before this train only the last block and the fc layer
-    unfreeze_lr=1e-5,        # learning rate of the blocks that are unfrozen later
-    patience=6,              # epochs without a better val loss, counted after unfreezing
-    lr=1e-4,
-    weight_decay=1e-4,
-    fall_copies=2,           # fall windows are used twice (second copy augmented)
-    image_size=112,
-    num_workers=2,           # Windows: 0 if DataLoader workers cause problems
-    mixed_precision=True,    # fp16 on CUDA, saves VRAM
-)
-COLOR_MAX = 0.266            # DAPD peak for a constant signal, fixed colour scale
-RECALL_TARGET = 0.95         # validation recall wanted when choosing the alarm threshold
+CFG = {
+    "batch_size": 8,  # out of memory on 4 GB? use 4 and accum_steps 2
+    "accum_steps": 1,
+    "max_epochs": 30,
+    "unfreeze_epoch": 10,  # epochs before this train only the last block and the fc layer
+    "unfreeze_lr": 1e-5,  # learning rate of the blocks that are unfrozen later
+    "patience": 6,  # epochs without a better val loss, counted after unfreezing
+    "lr": 1e-4,
+    "weight_decay": 1e-4,
+    "fall_copies": 2,  # fall windows are used twice (second copy augmented)
+    "image_size": 112,
+    "num_workers": 2,  # Windows: 0 if DataLoader workers cause problems
+    "mixed_precision": True,  # fp16 on CUDA, saves VRAM
+}
+COLOR_MAX = 0.266  # DAPD peak for a constant signal, fixed colour scale
+RECALL_TARGET = 0.95  # validation recall wanted when choosing the alarm threshold
 FROZEN = ["stem", "layer1", "layer2", "layer3"]
 
 
@@ -80,7 +80,11 @@ def parse_args():
     ap.add_argument("--holdout", default=None, help="person kept out of training, e.g. p03")
     ap.add_argument("--rebuild", action="store_true", help="rebuild the DAPD cache")
     ap.add_argument("--smoke", action="store_true", help="tiny run to test the setup")
-    ap.add_argument("--run-id", default=None, help="Run ID for the log, e.g. RUN-004 (several seeds get -s<seed>)")
+    ap.add_argument(
+        "--run-id",
+        default=None,
+        help="Run ID for the log, e.g. RUN-004 (several seeds get -s<seed>)",
+    )
     ap.add_argument("--dataset-id", default="", help="Dataset ID of the log, e.g. DS-004")
     ap.add_argument("--env-id", default="", help="Environment ID of the log, e.g. ENV-04")
     ap.add_argument("--test-set-id", default="", help="Test set ID of the log, e.g. TEST-C")
@@ -91,11 +95,18 @@ def parse_args():
 
 def check_paths():
     missing = [p for p in (REPO_DIR, DATASET_ROOT) if not Path(p).is_dir()]
-    missing += [str(Path(DATASET_ROOT) / d[2]) for d in DATASETS
-                if not (Path(DATASET_ROOT) / d[2].replace("\\", "/")).is_dir()]
+    missing += [
+        str(Path(DATASET_ROOT) / d[2])
+        for d in DATASETS
+        if not (Path(DATASET_ROOT) / d[2].replace("\\", "/")).is_dir()
+    ]
     if missing:
-        print("These paths do not exist. No dataset yet? Run: python prepare_dataset.py (see README).")
-        print("Otherwise edit WORK_DIR, REPO_DIR, DATASET_ROOT and DATASETS at the top of the file:")
+        print(
+            "These paths do not exist. No dataset yet? Run: python prepare_dataset.py (see README)."
+        )
+        print(
+            "Otherwise edit WORK_DIR, REPO_DIR, DATASET_ROOT and DATASETS at the top of the file:"
+        )
         for p in missing:
             print("  ", p)
         sys.exit(1)
@@ -117,11 +128,20 @@ def collect_takes():
                 continue
             if trials is not None and m.get("trial") not in trials:
                 continue
-            row = dict(stem=js.with_suffix(""), folder=path, take_id=f"{version}/{m['take_id']}",
-                       volunteer=person, gen=version, activity=activity, label=m["label"],
-                       trial=m.get("trial"), recorded_at=m.get("recorded_at", ""),
-                       extra=trials is not None, baseline=Path(m["baseline_file"]).name,
-                       duration_s=m.get("duration_s", 10.0))
+            row = {
+                "stem": js.with_suffix(""),
+                "folder": path,
+                "take_id": f"{version}/{m['take_id']}",
+                "volunteer": person,
+                "gen": version,
+                "activity": activity,
+                "label": m["label"],
+                "trial": m.get("trial"),
+                "recorded_at": m.get("recorded_at", ""),
+                "extra": trials is not None,
+                "baseline": Path(m["baseline_file"]).name,
+                "duration_s": m.get("duration_s", 10.0),
+            }
             if activity == "free_move":
                 monitors.append(row)
             elif m.get("train", True) is not False:
@@ -132,6 +152,7 @@ def collect_takes():
 def assign_split(takes):
     """70/15/15 by whole take, in recording order, per person + dataset version + label."""
     import pandas as pd
+
     t = pd.DataFrame(takes)
     t["split"] = "train"
     main = t[~t.extra].sort_values(["volunteer", "gen", "activity", "recorded_at", "trial"])
@@ -140,8 +161,8 @@ def assign_split(takes):
     for _, g in main.groupby(["volunteer", "gen", "label"]):
         order = g.sort_values(["position", "activity"]).index
         a, b = round(SPLIT[0] * len(order)), round(SPLIT[1] * len(order))
-        t.loc[order[a:a + b], "split"] = "val"
-        t.loc[order[a + b:], "split"] = "test"
+        t.loc[order[a : a + b], "split"] = "val"
+        t.loc[order[a + b :], "split"] = "test"
     return t
 
 
@@ -151,6 +172,7 @@ def assign_split(takes):
 def build_windows(takes, monitors, smoke):
     import numpy as np
     import pandas as pd
+
     from service import dapd, dsp, ingest, pipeline
 
     def amp(stem):
@@ -180,7 +202,7 @@ def build_windows(takes, monitors, smoke):
         try:
             rec, a = amp(r["stem"])
             sig = dsp.lowpass(dsp.hampel(a)[0] - bg_of(r))
-        except Exception as e:  # a broken take must not stop the whole build
+        except Exception as e:  # noqa: BLE001 - a broken take must not stop the whole build
             skipped.append((r["take_id"], str(e)))
             continue
         if kind == "action":
@@ -190,12 +212,24 @@ def build_windows(takes, monitors, smoke):
             starts = [s / 100 for s in range(0, len(sig) - WINDOW + 1, MONITOR_HOP)]
             split = "monitor"
         for start_s in starts:
-            s = int(round(start_s * 100))
-            if s + WINDOW > len(sig) or ingest.window_missing_ratio(rec.t_s, s, WINDOW) > pipeline.MAX_MISSING:
+            s = round(start_s * 100)
+            if (
+                s + WINDOW > len(sig)
+                or ingest.window_missing_ratio(rec.t_s, s, WINDOW) > pipeline.MAX_MISSING
+            ):
                 continue
-            images.append(dapd.dapd(sig[s:s + WINDOW]).astype(np.float16))
-            rows.append(dict(take_id=r["take_id"], volunteer=r["volunteer"], gen=r["gen"],
-                             activity=r["activity"], label=r["label"], split=split, start_s=start_s))
+            images.append(dapd.dapd(sig[s : s + WINDOW]).astype(np.float16))
+            rows.append(
+                {
+                    "take_id": r["take_id"],
+                    "volunteer": r["volunteer"],
+                    "gen": r["gen"],
+                    "activity": r["activity"],
+                    "label": r["label"],
+                    "split": split,
+                    "start_s": start_s,
+                }
+            )
         if n % 25 == 0:
             print(f"  built {n}/{len(jobs)} takes")
     samples = pd.DataFrame(rows)
@@ -207,13 +241,16 @@ def build_windows(takes, monitors, smoke):
 def load_or_build(args):
     import numpy as np
     import pandas as pd
+
     cache = Path(WORK_DIR) / "cache" / ("smoke" if args.smoke else "full")
     if not args.rebuild and (cache / "dapd.npz").is_file():
         print("using cached DAPD images:", cache)
         return np.load(cache / "dapd.npz")["images"], pd.read_csv(cache / "samples.csv")
     actions, monitors = collect_takes()
     takes = assign_split(actions)
-    print(f"takes: {len(takes)} action, {len(monitors)} free_move; building DAPD images (a few minutes)")
+    print(
+        f"takes: {len(takes)} action, {len(monitors)} free_move; building DAPD images (a few minutes)"
+    )
     images, samples, skipped = build_windows(takes, monitors, args.smoke)
     cache.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(cache / "dapd.npz", images=images)
@@ -232,12 +269,18 @@ def run_training(images, samples, seed, holdout, args, run_dir):
     import pandas as pd
     import torch
     import torch.nn.functional as F
+    import torchvision
     from torch import nn
     from torch.utils.data import DataLoader, Dataset
-    import torchvision
     from torchvision.models.video import R2Plus1D_18_Weights, r2plus1d_18
 
-    device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+    device = (
+        "cuda"
+        if torch.cuda.is_available()
+        else "mps"
+        if torch.backends.mps.is_available()
+        else "cpu"
+    )
     amp_on = CFG["mixed_precision"] and device == "cuda"
     cfg = dict(CFG)
     if args.smoke:
@@ -245,14 +288,22 @@ def run_training(images, samples, seed, holdout, args, run_dir):
     run_dir.mkdir(parents=True, exist_ok=True)
     print(f"device {device} | torch {torch.__version__} | seed {seed} | holdout {holdout}")
 
-    lut = torch.tensor(matplotlib.colormaps["jet"](np.linspace(0, 1, 256))[:, :3], dtype=torch.float32)
+    lut = torch.tensor(
+        matplotlib.colormaps["jet"](np.linspace(0, 1, 256))[:, :3], dtype=torch.float32
+    )
     mean = torch.tensor([0.43216, 0.394666, 0.37645]).view(3, 1, 1, 1)
     std = torch.tensor([0.22803, 0.22145, 0.216989]).view(3, 1, 1, 1)
 
     def to_video(density):
-        index = (torch.from_numpy(density.astype(np.float32)) / COLOR_MAX).clamp(0, 1).mul(255).long()
-        rgb = F.interpolate(lut[index].permute(0, 3, 1, 2), size=(cfg["image_size"],) * 2,
-                            mode="bilinear", align_corners=False)
+        index = (
+            (torch.from_numpy(density.astype(np.float32)) / COLOR_MAX).clamp(0, 1).mul(255).long()
+        )
+        rgb = F.interpolate(
+            lut[index].permute(0, 3, 1, 2),
+            size=(cfg["image_size"],) * 2,
+            mode="bilinear",
+            align_corners=False,
+        )
         return (rgb.permute(1, 0, 2, 3) - mean) / std
 
     def augment(density):
@@ -269,7 +320,9 @@ def run_training(images, samples, seed, holdout, args, run_dir):
             self.images, self.labels = images, (samples.label == "fall").to_numpy()
             self.items = [(i, False) for i in indices]
             if train:
-                self.items += [(i, True) for i in indices if self.labels[i]] * (cfg["fall_copies"] - 1)
+                self.items += [(i, True) for i in indices if self.labels[i]] * (
+                    cfg["fall_copies"] - 1
+                )
 
         def __len__(self):
             return len(self.items)
@@ -290,9 +343,13 @@ def run_training(images, samples, seed, holdout, args, run_dir):
             train = action & others & (samples.split != "val")
             val = samples.is_eval & others & (samples.split == "val")
             test = (samples.split != "monitor") & ~others
-        parts = dict(train=train, val=val, test=test & samples.is_eval,
-                     control=test & samples.is_control,
-                     monitor=(samples.split == "monitor") & (samples.volunteer != holdout))
+        parts = {
+            "train": train,
+            "val": val,
+            "test": test & samples.is_eval,
+            "control": test & samples.is_control,
+            "monitor": (samples.split == "monitor") & (samples.volunteer != holdout),
+        }
         return {k: samples.index[v].tolist() for k, v in parts.items()}
 
     def build_model():
@@ -319,12 +376,22 @@ def run_training(images, samples, seed, holdout, args, run_dir):
     started = time.time()
     if device == "cuda":
         torch.cuda.reset_peak_memory_stats()
-    random.seed(seed); np.random.seed(seed); torch.manual_seed(seed)
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
     model = build_model()
-    loader = DataLoader(Windows(parts["train"], train=True), batch_size=cfg["batch_size"], shuffle=True,
-                        num_workers=cfg["num_workers"], persistent_workers=cfg["num_workers"] > 0)
-    optimizer = torch.optim.Adam([p for p in model.parameters() if p.requires_grad],
-                                 lr=cfg["lr"], weight_decay=cfg["weight_decay"])
+    loader = DataLoader(
+        Windows(parts["train"], train=True),
+        batch_size=cfg["batch_size"],
+        shuffle=True,
+        num_workers=cfg["num_workers"],
+        persistent_workers=cfg["num_workers"] > 0,
+    )
+    optimizer = torch.optim.Adam(
+        [p for p in model.parameters() if p.requires_grad],
+        lr=cfg["lr"],
+        weight_decay=cfg["weight_decay"],
+    )
     scaler = torch.amp.GradScaler("cuda", enabled=amp_on)
 
     history, best, stale, frozen = [], float("inf"), 0, True
@@ -332,8 +399,12 @@ def run_training(images, samples, seed, holdout, args, run_dir):
         t0 = time.time()
         if epoch == cfg["unfreeze_epoch"]:
             model.requires_grad_(True)
-            optimizer.add_param_group({"params": [p for n in FROZEN for p in getattr(model, n).parameters()],
-                                       "lr": cfg["unfreeze_lr"]})
+            optimizer.add_param_group(
+                {
+                    "params": [p for n in FROZEN for p in getattr(model, n).parameters()],
+                    "lr": cfg["unfreeze_lr"],
+                }
+            )
             frozen, stale = False, 0
         model.train()
         if frozen:  # frozen blocks keep their pretrained batch-norm statistics
@@ -348,15 +419,28 @@ def run_training(images, samples, seed, holdout, args, run_dir):
             loss = F.cross_entropy(logits.float(), y)
             scaler.scale(loss / cfg["accum_steps"]).backward()
             if step % cfg["accum_steps"] == 0:
-                scaler.step(optimizer); scaler.update(); optimizer.zero_grad()
-            running += loss.item() * len(y); correct += (logits.argmax(1) == y).sum().item(); seen += len(y)
+                scaler.step(optimizer)
+                scaler.update()
+                optimizer.zero_grad()
+            running += loss.item() * len(y)
+            correct += (logits.argmax(1) == y).sum().item()
+            seen += len(y)
         order, probs, val_loss = predict(model, parts["val"])
         truth = (samples.label[order] == "fall").to_numpy()
         val_acc = float(((probs >= 0.5) == truth).mean())
-        history.append(dict(epoch=epoch, train_loss=running / seen, train_acc=correct / seen,
-                            val_loss=val_loss, val_acc=val_acc))
-        print(f"epoch {epoch:3d}  train {running / seen:.3f}/{correct / seen:.2f}  "
-              f"val {val_loss:.3f}/{val_acc:.2f}  {time.time() - t0:.0f}s")
+        history.append(
+            {
+                "epoch": epoch,
+                "train_loss": running / seen,
+                "train_acc": correct / seen,
+                "val_loss": val_loss,
+                "val_acc": val_acc,
+            }
+        )
+        print(
+            f"epoch {epoch:3d}  train {running / seen:.3f}/{correct / seen:.2f}  "
+            f"val {val_loss:.3f}/{val_acc:.2f}  {time.time() - t0:.0f}s"
+        )
         if val_loss < best:
             best, stale = val_loss, 0
             torch.save(model.state_dict(), run_dir / "best.pt")
@@ -384,17 +468,35 @@ def run_training(images, samples, seed, holdout, args, run_dir):
             model(x).softmax(1).cpu()
             times.append((time.perf_counter() - t0) * 1000)
     import platform
+
     hist = pd.DataFrame(history)
-    info = dict(seed=seed, holdout=holdout, config=cfg, normalize_amplitude=NORMALIZE_AMPLITUDE,
-                device=device, gpu=torch.cuda.get_device_name(0) if device == "cuda" else None,
-                vram_gb=round(torch.cuda.get_device_properties(0).total_memory / 2**30, 1) if device == "cuda" else None,
-                peak_vram_gb=round(torch.cuda.max_memory_allocated() / 2**30, 2) if device == "cuda" else None,
-                cuda=torch.version.cuda, python=platform.python_version(), os=platform.platform(),
-                cpu=platform.processor(), torch=torch.__version__, torchvision=torchvision.__version__,
-                train_minutes=round((time.time() - started) / 60, 1), epochs_run=len(history),
-                best_epoch=int(hist.epoch[hist.val_loss.idxmin()]), best_val_loss=best,
-                latency_ms_median=float(np.median(times[3:])), latency_ms_p95=float(np.percentile(times[3:], 95)),
-                windows={k: len(v) for k, v in parts.items()})
+    info = {
+        "seed": seed,
+        "holdout": holdout,
+        "config": cfg,
+        "normalize_amplitude": NORMALIZE_AMPLITUDE,
+        "device": device,
+        "gpu": torch.cuda.get_device_name(0) if device == "cuda" else None,
+        "vram_gb": round(torch.cuda.get_device_properties(0).total_memory / 2**30, 1)
+        if device == "cuda"
+        else None,
+        "peak_vram_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2)
+        if device == "cuda"
+        else None,
+        "cuda": torch.version.cuda,
+        "python": platform.python_version(),
+        "os": platform.platform(),
+        "cpu": platform.processor(),
+        "torch": torch.__version__,
+        "torchvision": torchvision.__version__,
+        "train_minutes": round((time.time() - started) / 60, 1),
+        "epochs_run": len(history),
+        "best_epoch": int(hist.epoch[hist.val_loss.idxmin()]),
+        "best_val_loss": best,
+        "latency_ms_median": float(np.median(times[3:])),
+        "latency_ms_p95": float(np.percentile(times[3:], 95)),
+        "windows": {k: len(v) for k, v in parts.items()},
+    }
     (run_dir / "run.json").write_text(json.dumps(info, indent=2))
     return preds, info, parts, hist
 
@@ -404,8 +506,12 @@ def run_training(images, samples, seed, holdout, args, run_dir):
 # ======================================================================================
 def confusion(y, p, thr):
     pred = p >= thr
-    return dict(tp=int((pred & y).sum()), fn=int((~pred & y).sum()),
-                fp=int((pred & ~y).sum()), tn=int((~pred & ~y).sum()))
+    return {
+        "tp": int((pred & y).sum()),
+        "fn": int((~pred & y).sum()),
+        "fp": int((pred & ~y).sum()),
+        "tn": int((~pred & ~y).sum()),
+    }
 
 
 def rates(c):
@@ -413,27 +519,68 @@ def rates(c):
     pos, neg = c["tp"] + c["fn"], c["fp"] + c["tn"]
     recall = c["tp"] / pos if pos else float("nan")
     spec = c["tn"] / neg if neg else float("nan")
-    return dict(n=n, accuracy=(c["tp"] + c["tn"]) / n, recall=recall, specificity=spec,
-                balanced_accuracy=(recall + spec) / 2, **c)
+    return dict(
+        n=n,
+        accuracy=(c["tp"] + c["tn"]) / n,
+        recall=recall,
+        specificity=spec,
+        balanced_accuracy=(recall + spec) / 2,
+        **c,
+    )
 
 
 def choose_threshold(y, p):
     best = None
     for thr in [round(0.05 * k, 2) for k in range(1, 20)]:
         r = rates(confusion(y, p, thr))
-        key = (r["recall"] >= RECALL_TARGET, r["accuracy"] if r["recall"] >= RECALL_TARGET else r["recall"], thr)
+        key = (
+            r["recall"] >= RECALL_TARGET,
+            r["accuracy"] if r["recall"] >= RECALL_TARGET else r["recall"],
+            thr,
+        )
         if best is None or key > best[0]:
             best = (key, thr)
     return best[1]
 
 
 RUNS_COLUMNS = [
-    "Run ID", "Date", "Purpose", "Model", "Dataset ID", "Environment ID", "Test protocol", "Pretrained weights",
-    "Frozen at start", "Unfreeze epoch", "Input size", "Frames", "Optimizer", "Learning rate", "LR schedule",
-    "Weight decay", "Loss", "Batch size", "Max epochs", "Epochs run", "Best epoch", "Patience", "Fall copies",
-    "Augmentation", "Seed", "LoRA rank / alpha", "VLM prompt / shots", "Train time (min)", "Peak VRAM (GB)",
-    "Latency median (ms)", "Latency p95 (ms)", "False alarms", "Monitor minutes", "False alarms / hour",
-    "Model file", "Notes"]
+    "Run ID",
+    "Date",
+    "Purpose",
+    "Model",
+    "Dataset ID",
+    "Environment ID",
+    "Test protocol",
+    "Pretrained weights",
+    "Frozen at start",
+    "Unfreeze epoch",
+    "Input size",
+    "Frames",
+    "Optimizer",
+    "Learning rate",
+    "LR schedule",
+    "Weight decay",
+    "Loss",
+    "Batch size",
+    "Max epochs",
+    "Epochs run",
+    "Best epoch",
+    "Patience",
+    "Fall copies",
+    "Augmentation",
+    "Seed",
+    "LoRA rank / alpha",
+    "VLM prompt / shots",
+    "Train time (min)",
+    "Peak VRAM (GB)",
+    "Latency median (ms)",
+    "Latency p95 (ms)",
+    "False alarms",
+    "Monitor minutes",
+    "False alarms / hour",
+    "Model file",
+    "Notes",
+]
 
 
 def subsets(d):
@@ -448,6 +595,7 @@ def evaluate(preds, run_dir, run_id, info, parts, hist, samples, args):
     """Prints the summary and writes CSV files with the same columns as the Google Sheet tabs."""
     import numpy as np
     import pandas as pd
+
     part = lambda name: preds[preds.part == name]
     val, test, control, monitor = part("val"), part("test"), part("control"), part("monitor")
     fall = lambda d: (d.label == "fall").to_numpy()
@@ -463,22 +611,44 @@ def evaluate(preds, run_dir, run_id, info, parts, hist, samples, args):
             for sub, g in subsets(d):
                 if len(g):
                     c = confusion(fall(g), g.p_fall.to_numpy(), t)
-                    results.append({"Run ID": run_id, "Part": name, "Subset": sub, "Threshold": t,
-                                    "Threshold chosen by": by, "Headline": headline,
-                                    "TP": c["tp"], "FN": c["fn"], "FP": c["fp"], "TN": c["tn"]})
+                    results.append(
+                        {
+                            "Run ID": run_id,
+                            "Part": name,
+                            "Subset": sub,
+                            "Threshold": t,
+                            "Threshold chosen by": by,
+                            "Headline": headline,
+                            "TP": c["tp"],
+                            "FN": c["fn"],
+                            "FP": c["fp"],
+                            "TN": c["tn"],
+                        }
+                    )
     pd.DataFrame(results).to_csv(run_dir / "log_results.csv", index=False)
 
     # Activity_Errors tab: test windows at the headline threshold
     wrong = test.assign(wrong=((test.p_fall >= thr) != (test.label == "fall")))
-    errors = (wrong.groupby(["activity", "label", "gen"]).agg(Tested=("wrong", "size"), Wrong=("wrong", "sum")).reset_index()
-              .rename(columns={"activity": "Activity", "label": "True label", "gen": "Data version"}))
+    errors = (
+        wrong.groupby(["activity", "label", "gen"])
+        .agg(Tested=("wrong", "size"), Wrong=("wrong", "sum"))
+        .reset_index()
+        .rename(columns={"activity": "Activity", "label": "True label", "gen": "Data version"})
+    )
     errors.insert(0, "Run ID", run_id)
     errors.insert(4, "Threshold", thr)
     errors.to_csv(run_dir / "log_activity_errors.csv", index=False)
 
     # Epochs tab
-    h = hist.rename(columns={"epoch": "Epoch", "train_loss": "Train loss", "train_acc": "Train acc",
-                             "val_loss": "Val loss", "val_acc": "Val acc"})
+    h = hist.rename(
+        columns={
+            "epoch": "Epoch",
+            "train_loss": "Train loss",
+            "train_acc": "Train acc",
+            "val_loss": "Val loss",
+            "val_acc": "Val acc",
+        }
+    )
     h.insert(0, "Run ID", run_id)
     h.to_csv(run_dir / "log_epochs.csv", index=False)
 
@@ -493,60 +663,124 @@ def evaluate(preds, run_dir, run_id, info, parts, hist, samples, args):
 
     # Runs tab (Dataset ID, Environment ID and Purpose come from the command line)
     runs = {c: "" for c in RUNS_COLUMNS}
-    runs.update({
-        "Run ID": run_id, "Date": time.strftime("%Y-%m-%d"), "Purpose": args.purpose, "Model": "R(2+1)D-18",
-        "Dataset ID": args.dataset_id, "Environment ID": args.env_id,
-        "Test protocol": f"holdout_{info['holdout']}" if info["holdout"] else "time_block",
-        "Pretrained weights": "Kinetics-400 (V1)", "Frozen at start": "stem, layer1-3",
-        "Unfreeze epoch": cfg["unfreeze_epoch"], "Input size": f"{cfg['image_size']}x{cfg['image_size']}",
-        "Frames": 8, "Optimizer": "Adam", "Learning rate": cfg["lr"],
-        "LR schedule": f"none; {cfg['unfreeze_lr']} for unfrozen blocks", "Weight decay": cfg["weight_decay"],
-        "Loss": "cross-entropy", "Batch size": cfg["batch_size"] * cfg["accum_steps"] if cfg["accum_steps"] > 1 else cfg["batch_size"],
-        "Max epochs": cfg["max_epochs"], "Epochs run": info["epochs_run"], "Best epoch": info["best_epoch"],
-        "Patience": cfg["patience"], "Fall copies": cfg["fall_copies"],
-        "Augmentation": "frame shift, vertical flip (falls)", "Seed": info["seed"],
-        "Train time (min)": info["train_minutes"], "Peak VRAM (GB)": info["peak_vram_gb"] or "",
-        "Latency median (ms)": round(info["latency_ms_median"]), "Latency p95 (ms)": round(info["latency_ms_p95"]),
-        "False alarms": events, "Monitor minutes": round(seconds / 60, 1),
-        "Model file": str(run_dir / "best.pt"),
-        "Notes": (args.notes + f" Alarm threshold {thr} chosen on validation; mixed precision {cfg['mixed_precision']}.").strip()})
+    runs.update(
+        {
+            "Run ID": run_id,
+            "Date": time.strftime("%Y-%m-%d"),
+            "Purpose": args.purpose,
+            "Model": "R(2+1)D-18",
+            "Dataset ID": args.dataset_id,
+            "Environment ID": args.env_id,
+            "Test protocol": f"holdout_{info['holdout']}" if info["holdout"] else "time_block",
+            "Pretrained weights": "Kinetics-400 (V1)",
+            "Frozen at start": "stem, layer1-3",
+            "Unfreeze epoch": cfg["unfreeze_epoch"],
+            "Input size": f"{cfg['image_size']}x{cfg['image_size']}",
+            "Frames": 8,
+            "Optimizer": "Adam",
+            "Learning rate": cfg["lr"],
+            "LR schedule": f"none; {cfg['unfreeze_lr']} for unfrozen blocks",
+            "Weight decay": cfg["weight_decay"],
+            "Loss": "cross-entropy",
+            "Batch size": cfg["batch_size"] * cfg["accum_steps"]
+            if cfg["accum_steps"] > 1
+            else cfg["batch_size"],
+            "Max epochs": cfg["max_epochs"],
+            "Epochs run": info["epochs_run"],
+            "Best epoch": info["best_epoch"],
+            "Patience": cfg["patience"],
+            "Fall copies": cfg["fall_copies"],
+            "Augmentation": "frame shift, vertical flip (falls)",
+            "Seed": info["seed"],
+            "Train time (min)": info["train_minutes"],
+            "Peak VRAM (GB)": info["peak_vram_gb"] or "",
+            "Latency median (ms)": round(info["latency_ms_median"]),
+            "Latency p95 (ms)": round(info["latency_ms_p95"]),
+            "False alarms": events,
+            "Monitor minutes": round(seconds / 60, 1),
+            "Model file": str(run_dir / "best.pt"),
+            "Notes": (
+                args.notes
+                + f" Alarm threshold {thr} chosen on validation; mixed precision {cfg['mixed_precision']}."
+            ).strip(),
+        }
+    )
     pd.DataFrame([runs]).to_csv(run_dir / "log_runs.csv", index=False)
 
     # Datasets tab (recordings per split) and Environments tab
     takes = samples[samples.split != "monitor"].drop_duplicates("take_id")
     count = lambda sp, lb: int(((takes.split == sp) & (takes.label == lb)).sum())
-    pd.DataFrame([{
-        "Dataset ID": args.dataset_id, "Description": "original v1 + v2, all falls kept",
-        "Firmware data": "v1 + v2", "People": takes.volunteer.nunique(), "Rooms": "A",
-        "Signal scaling": "Yes: 13 * amp / mean" if NORMALIZE_AMPLITUDE else "No", "Empty-room subtraction": "Yes",
-        "Split method": "By whole recording, time order within person, dataset version and label",
-        "Test set ID": args.test_set_id,
-        "Train falls": count("train", "fall"), "Train normal": count("train", "normal"),
-        "Val falls": count("val", "fall"), "Val normal": count("val", "normal"),
-        "Test falls": count("test", "fall"), "Test normal": count("test", "normal"),
-        "Train windows": info["windows"]["train"],
-        "Notes": f"{samples[samples.split == 'monitor'].take_id.nunique()} free-movement recordings for false alarms."}]
+    pd.DataFrame(
+        [
+            {
+                "Dataset ID": args.dataset_id,
+                "Description": "original v1 + v2, all falls kept",
+                "Firmware data": "v1 + v2",
+                "People": takes.volunteer.nunique(),
+                "Rooms": "A",
+                "Signal scaling": "Yes: 13 * amp / mean" if NORMALIZE_AMPLITUDE else "No",
+                "Empty-room subtraction": "Yes",
+                "Split method": "By whole recording, time order within person, dataset version and label",
+                "Test set ID": args.test_set_id,
+                "Train falls": count("train", "fall"),
+                "Train normal": count("train", "normal"),
+                "Val falls": count("val", "fall"),
+                "Val normal": count("val", "normal"),
+                "Test falls": count("test", "fall"),
+                "Test normal": count("test", "normal"),
+                "Train windows": info["windows"]["train"],
+                "Notes": f"{samples[samples.split == 'monitor'].take_id.nunique()} free-movement recordings for false alarms.",
+            }
+        ]
     ).to_csv(run_dir / "log_dataset.csv", index=False)
     try:
         import psutil
+
         ram = round(psutil.virtual_memory().total / 2**30)
     except ImportError:
         ram = ""
-    pd.DataFrame([{"Environment ID": args.env_id, "OS": info["os"], "CPU": info["cpu"], "GPU": info["gpu"] or info["device"],
-                   "VRAM (GB)": info["vram_gb"] or "", "RAM (GB)": ram, "Python": info["python"], "PyTorch": info["torch"],
-                   "torchvision": info["torchvision"], "CUDA / backend": info["cuda"] or info["device"]}]
-                 ).to_csv(run_dir / "log_environment.csv", index=False)
+    pd.DataFrame(
+        [
+            {
+                "Environment ID": args.env_id,
+                "OS": info["os"],
+                "CPU": info["cpu"],
+                "GPU": info["gpu"] or info["device"],
+                "VRAM (GB)": info["vram_gb"] or "",
+                "RAM (GB)": ram,
+                "Python": info["python"],
+                "PyTorch": info["torch"],
+                "torchvision": info["torchvision"],
+                "CUDA / backend": info["cuda"] or info["device"],
+            }
+        ]
+    ).to_csv(run_dir / "log_environment.csv", index=False)
 
     # summary on screen
     t = rates(confusion(fall(test), test.p_fall.to_numpy(), thr))
     t5 = rates(confusion(fall(test), test.p_fall.to_numpy(), 0.5))
-    print(f"test at threshold {thr} (from validation): acc {t['accuracy']:.3f} recall {t['recall']:.3f} (FN {t['fn']}) FP {t['fp']}")
-    print(f"test at 0.5:                       acc {t5['accuracy']:.3f} recall {t5['recall']:.3f} (FN {t5['fn']}) FP {t5['fp']}")
+    print(
+        f"test at threshold {thr} (from validation): acc {t['accuracy']:.3f} recall {t['recall']:.3f} (FN {t['fn']}) FP {t['fp']}"
+    )
+    print(
+        f"test at 0.5:                       acc {t5['accuracy']:.3f} recall {t5['recall']:.3f} (FN {t5['fn']}) FP {t5['fp']}"
+    )
     if len(control):
-        print("control balanced acc: %.2f" % rates(confusion(fall(control), control.p_fall.to_numpy(), thr))["balanced_accuracy"])
-    print("test recall by person:", {k: round(rates(confusion(fall(g), g.p_fall.to_numpy(), thr))["recall"], 2)
-                                      for k, g in test[test.label == "fall"].groupby("volunteer")})
-    print(f"false alarms: {events} in {seconds / 60:.1f} min of free_move ({events / (seconds / 3600):.1f} per hour)")
+        print(
+            "control balanced acc: {:.2f}".format(
+                rates(confusion(fall(control), control.p_fall.to_numpy(), thr))["balanced_accuracy"]
+            )
+        )
+    print(
+        "test recall by person:",
+        {
+            k: round(rates(confusion(fall(g), g.p_fall.to_numpy(), thr))["recall"], 2)
+            for k, g in test[test.label == "fall"].groupby("volunteer")
+        },
+    )
+    print(
+        f"false alarms: {events} in {seconds / 60:.1f} min of free_move ({events / (seconds / 3600):.1f} per hour)"
+    )
     print("log files for the Google Sheet: log_*.csv in", run_dir)
 
 
@@ -561,7 +795,9 @@ def main():
     tag = "smoke" if args.smoke else "runs"
     for seed in args.seeds:
         name = f"r2plus1d_{'holdout_' + args.holdout if args.holdout else 'time_block'}_seed{seed}"
-        run_id = (args.run_id + (f"-s{seed}" if len(args.seeds) > 1 else "")) if args.run_id else name
+        run_id = (
+            (args.run_id + (f"-s{seed}" if len(args.seeds) > 1 else "")) if args.run_id else name
+        )
         run_dir = Path(WORK_DIR) / tag / name
         print("=====", name, "| Run ID", run_id)
         preds, info, parts, hist = run_training(images, samples, seed, args.holdout, args, run_dir)

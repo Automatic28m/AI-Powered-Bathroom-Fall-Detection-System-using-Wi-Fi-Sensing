@@ -4,7 +4,6 @@ Run it with check_setup.bat (or: python check_setup.py). It reads the paths from
 """
 
 import importlib
-import json
 import platform
 import shutil
 import subprocess
@@ -32,8 +31,16 @@ def check_python():
 
 
 def check_packages():
-    for name, pip in [("numpy", "numpy"), ("scipy", "scipy"), ("pandas", "pandas"), ("matplotlib", "matplotlib"),
-                      ("serial", "pyserial"), ("psutil", "psutil"), ("torch", "torch"), ("torchvision", "torchvision")]:
+    for name, pip in [
+        ("numpy", "numpy"),
+        ("scipy", "scipy"),
+        ("pandas", "pandas"),
+        ("matplotlib", "matplotlib"),
+        ("serial", "pyserial"),
+        ("psutil", "psutil"),
+        ("torch", "torch"),
+        ("torchvision", "torchvision"),
+    ]:
         try:
             m = importlib.import_module(name)
             report(True, f"package {pip}", getattr(m, "__version__", ""))
@@ -47,14 +54,26 @@ def check_cuda():
     except ImportError:
         return None
     if "+cpu" in torch.__version__ or torch.version.cuda is None:
-        report(False, "PyTorch build", f"{torch.__version__} is the CPU build. Reinstall with requirements.txt (CUDA wheel)")
+        report(
+            False,
+            "PyTorch build",
+            f"{torch.__version__} is the CPU build. Reinstall with requirements.txt (CUDA wheel)",
+        )
         return None
     report(True, "PyTorch build", f"{torch.__version__}, CUDA {torch.version.cuda}")
     if not torch.cuda.is_available():
-        report(False, "CUDA available", "False. Check the NVIDIA driver and that the GPU is not disabled")
+        report(
+            False,
+            "CUDA available",
+            "False. Check the NVIDIA driver and that the GPU is not disabled",
+        )
         return None
     props = torch.cuda.get_device_properties(0)
-    report(True, "CUDA GPU", f"{props.name}, {props.total_memory / 2**30:.1f} GB VRAM, compute {props.major}.{props.minor}")
+    report(
+        True,
+        "CUDA GPU",
+        f"{props.name}, {props.total_memory / 2**30:.1f} GB VRAM, compute {props.major}.{props.minor}",
+    )
     if props.total_memory / 2**30 < 3.5:
         warn("VRAM", "less than 4 GB, use batch_size 4 in train_nitro.py")
     return torch
@@ -65,18 +84,30 @@ def check_nvidia_smi():
     if not exe:
         report(False, "nvidia-smi", "not found in PATH (NVIDIA driver missing?)")
         return
-    out = subprocess.run([exe, "--query-gpu=name,driver_version,memory.used,memory.total,temperature.gpu,power.limit",
-                          "--format=csv,noheader"], capture_output=True, text=True).stdout.strip()
+    out = subprocess.run(
+        [
+            exe,
+            "--query-gpu=name,driver_version,memory.used,memory.total,temperature.gpu,power.limit",
+            "--format=csv,noheader",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.strip()
     report(bool(out), "nvidia-smi", out)
     used = out.split(",")[2].strip() if out.count(",") >= 5 else ""
     if used.endswith("MiB") and float(used.split()[0]) > 600:
-        warn("VRAM in use", f"{used} already used by other programs (browser, chat apps). Close them before training")
+        warn(
+            "VRAM in use",
+            f"{used} already used by other programs (browser, chat apps). Close them before training",
+        )
 
 
 def check_gpu_run(torch):
     """A real forward and backward pass of the model with the training batch size."""
     import torch.nn.functional as F
     from torchvision.models.video import r2plus1d_18
+
     batch = cfg.CFG["batch_size"]
     try:
         torch.cuda.reset_peak_memory_stats()
@@ -92,12 +123,20 @@ def check_gpu_run(torch):
             scaler.scale(loss).backward()
         torch.cuda.synchronize()
         peak = torch.cuda.max_memory_allocated() / 2**30
-        report(True, f"training step on GPU (batch {batch}, all layers trainable)", f"peak {peak:.2f} GB VRAM")
+        report(
+            True,
+            f"training step on GPU (batch {batch}, all layers trainable)",
+            f"peak {peak:.2f} GB VRAM",
+        )
         total = torch.cuda.get_device_properties(0).total_memory / 2**30
         if peak > 0.85 * total:
             warn("VRAM", "close to the limit, lower batch_size to 4 and set accum_steps to 2")
     except torch.cuda.OutOfMemoryError:
-        report(False, f"training step on GPU (batch {batch})", "out of memory. Use batch_size 4 and accum_steps 2")
+        report(
+            False,
+            f"training step on GPU (batch {batch})",
+            "out of memory. Use batch_size 4 and accum_steps 2",
+        )
     finally:
         torch.cuda.empty_cache()
 
@@ -105,8 +144,15 @@ def check_gpu_run(torch):
 def check_paths():
     repo, root, work = Path(cfg.REPO_DIR), Path(cfg.DATASET_ROOT), Path(cfg.WORK_DIR)
     report(repo.is_dir(), "REPO_DIR", str(repo))
-    report((repo / "ai" / "service").is_dir() and (repo / "firmware" / "tools").is_dir(), "repo has ai/service and firmware/tools")
-    report(root.is_dir(), "DATASET_ROOT", str(root) + ("" if root.is_dir() else "  -> run: python prepare_dataset.py"))
+    report(
+        (repo / "ai" / "service").is_dir() and (repo / "firmware" / "tools").is_dir(),
+        "repo has ai/service and firmware/tools",
+    )
+    report(
+        root.is_dir(),
+        "DATASET_ROOT",
+        str(root) + ("" if root.is_dir() else "  -> run: python prepare_dataset.py"),
+    )
     for version, person, folder, trials in cfg.DATASETS:
         path = root / folder.replace("\\", "/")
         n = len(list(path.glob("[!.]*.json"))) if path.is_dir() else 0
@@ -125,8 +171,9 @@ def check_service_import():
     sys.path.insert(0, str(Path(cfg.REPO_DIR) / "ai"))
     try:
         from service import dapd, dsp, ingest, pipeline  # noqa: F401
+
         report(True, "import service (ai/service + firmware csi_serial)")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - any import problem is reported
         report(False, "import service", repr(e))
 
 
@@ -141,8 +188,14 @@ def main():
     check_paths()
     check_service_import()
     failed = results.count(False)
-    print("\n" + ("All checks passed. You can run: python train_nitro.py --smoke" if not failed
-                  else f"{failed} check(s) failed. Fix them before training."))
+    print(
+        "\n"
+        + (
+            "All checks passed. You can run: python train_nitro.py --smoke"
+            if not failed
+            else f"{failed} check(s) failed. Fix them before training."
+        )
+    )
     sys.exit(1 if failed else 0)
 
 

@@ -106,7 +106,7 @@ def check_paths():
     repo, root, work = Path(cfg.REPO_DIR), Path(cfg.DATASET_ROOT), Path(cfg.WORK_DIR)
     report(repo.is_dir(), "REPO_DIR", str(repo))
     report((repo / "ai" / "service").is_dir() and (repo / "firmware" / "tools").is_dir(), "repo has ai/service and firmware/tools")
-    report(root.is_dir(), "DATASET_ROOT", str(root))
+    report(root.is_dir(), "DATASET_ROOT", str(root) + ("" if root.is_dir() else "  -> run: python prepare_dataset.py"))
     for version, person, folder, trials in cfg.DATASETS:
         path = root / folder.replace("\\", "/")
         n = len(list(path.glob("[!.]*.json"))) if path.is_dir() else 0

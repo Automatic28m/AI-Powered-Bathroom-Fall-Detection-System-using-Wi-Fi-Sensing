@@ -94,7 +94,8 @@ def check_paths():
     missing += [str(Path(DATASET_ROOT) / d[2]) for d in DATASETS
                 if not (Path(DATASET_ROOT) / d[2].replace("\\", "/")).is_dir()]
     if missing:
-        print("These paths do not exist. Edit WORK_DIR, REPO_DIR, DATASET_ROOT and DATASETS at the top of the file:")
+        print("These paths do not exist. No dataset yet? Run: python prepare_dataset.py (see README).")
+        print("Otherwise edit WORK_DIR, REPO_DIR, DATASET_ROOT and DATASETS at the top of the file:")
         for p in missing:
             print("  ", p)
         sys.exit(1)

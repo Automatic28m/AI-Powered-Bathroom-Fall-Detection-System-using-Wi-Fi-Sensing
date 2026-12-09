@@ -3,3 +3,6 @@ work/
 runs/
 cache/
 torch/
+# the recordings are shared as dataset.zip (Google Drive), not through Git
+dataset/
+dataset.zip

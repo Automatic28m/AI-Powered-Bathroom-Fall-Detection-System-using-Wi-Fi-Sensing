@@ -53,7 +53,7 @@ export default function LoginForm() {
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-[14px] bg-[#ff5b5b]/15 px-4 py-3 text-sm text-[#e64545]"
+          className="flex items-start gap-2.5 rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger-strong"
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
           <span>{error}</span>
@@ -61,7 +61,7 @@ export default function LoginForm() {
       )}
 
       <div>
-        <label htmlFor="identifier" className="mb-1.5 block text-xs font-medium text-[#464255]">
+        <label htmlFor="identifier" className="mb-1.5 block text-xs font-medium text-ink-muted">
           Username หรือ Email
         </label>
         <input
@@ -76,7 +76,7 @@ export default function LoginForm() {
       </div>
 
       <div>
-        <label htmlFor="password" className="mb-1.5 block text-xs font-medium text-[#464255]">
+        <label htmlFor="password" className="mb-1.5 block text-xs font-medium text-ink-muted">
           รหัสผ่าน
         </label>
         <div className="relative">
@@ -93,7 +93,7 @@ export default function LoginForm() {
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
-            className="absolute right-1.5 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-[10px] text-[#a3a3a3] transition-colors hover:text-[#464255]"
+            className="absolute right-1.5 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-[10px] text-ink-subtle transition-colors hover:text-ink-muted"
             aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
             aria-pressed={showPassword}
           >

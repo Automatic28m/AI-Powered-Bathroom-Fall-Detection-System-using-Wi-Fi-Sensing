@@ -30,10 +30,10 @@ export default function Notice({ notice }) {
   return (
     <p
       role={notice.tone === 'error' ? 'alert' : 'status'}
-      className={`rounded-[14px] px-4 py-3 text-sm font-medium ${
+      className={`rounded-xl px-4 py-3 text-sm font-medium ${
         notice.tone === 'error'
-          ? 'bg-[#ff5b5b]/15 text-[#e64545]'
-          : 'bg-[#00b074]/15 text-[#009663]'
+          ? 'bg-danger/15 text-danger-strong'
+          : 'bg-primary/15 text-primary-strong'
       }`}
     >
       {notice.message}
@@ -45,7 +45,7 @@ export default function Notice({ notice }) {
 export function FormError({ message }) {
   if (!message) return null
   return (
-    <p role="alert" className="rounded-[14px] bg-[#ff5b5b]/15 px-4 py-3 text-sm text-[#e64545]">
+    <p role="alert" className="rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger-strong">
       {message}
     </p>
   )

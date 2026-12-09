@@ -53,24 +53,24 @@ export default function AlertSettings() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-[#464255] sm:text-[2rem]">ตั้งค่าการแจ้งเตือน</h1>
-        <p className="mt-1 text-sm text-[#a3a3a3]">
+        <h1 className="text-2xl font-bold text-ink sm:text-3xl">ตั้งค่าการแจ้งเตือน</h1>
+        <p className="mt-1 text-sm text-ink-subtle">
           เลือกห้องน้ำที่ต้องการรับอีเมลแจ้งเตือนทันทีเมื่อตรวจพบการล้ม
         </p>
       </div>
 
       <Notice notice={notice} />
       {error && (
-        <p role="alert" className="rounded-[14px] bg-[#ff5b5b]/15 px-4 py-3 text-sm text-[#e64545]">
+        <p role="alert" className="rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger-strong">
           {error}
         </p>
       )}
 
       <section className="sedap-card p-0">
-        <ul className="divide-y divide-[#ebebeb]">
-          {!me && !error && <li className="px-6 py-10 text-center text-[#a3a3a3]">กำลังโหลด…</li>}
+        <ul className="divide-y divide-line">
+          {!me && !error && <li className="px-6 py-10 text-center text-ink-subtle">กำลังโหลด…</li>}
           {me && me.watches.length === 0 && (
-            <li className="px-6 py-10 text-center text-[#a3a3a3]">
+            <li className="px-6 py-10 text-center text-ink-subtle">
               คุณยังไม่ได้ติดตามห้องน้ำใด กรุณาติดต่อผู้ดูแลระบบเพื่อจับคู่ห้องน้ำ
             </li>
           )}
@@ -78,16 +78,16 @@ export default function AlertSettings() {
             const on = w.alertsEnabled
             return (
               <li key={w.bathroom.id} className="flex items-center gap-4 px-4 py-4 sm:px-6">
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#00b074]/15 text-[#00b074]">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary-strong">
                   <ShowerHead className="size-6" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-[#464255]">{w.bathroom.name}</p>
-                  <p className="text-xs text-[#a3a3a3]">{me.house?.name}</p>
+                  <p className="font-semibold text-ink-muted">{w.bathroom.name}</p>
+                  <p className="text-xs text-ink-subtle">{me.house?.name}</p>
                 </div>
                 <span
                   className={`hidden items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold sm:inline-flex ${
-                    on ? 'bg-[#00b074]/15 text-[#009663]' : 'bg-[#5e6c93]/15 text-[#5e6c93]'
+                    on ? 'bg-primary/15 text-primary-strong' : 'bg-secondary/15 text-secondary'
                   }`}
                 >
                   <Mail className="size-3.5" />
@@ -101,11 +101,11 @@ export default function AlertSettings() {
                   disabled={saving.has(w.bathroom.id)}
                   onClick={() => toggle(w)}
                   className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-60 ${
-                    on ? 'bg-[#00b074]' : 'bg-[#d0d6de]'
+                    on ? 'bg-primary' : 'bg-line-strong'
                   }`}
                 >
                   <span
-                    className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${
+                    className={`inline-block size-5 rounded-full bg-surface shadow transition-transform ${
                       on ? 'translate-x-6' : 'translate-x-1'
                     }`}
                   />

@@ -38,9 +38,9 @@ function HeatmapBody({ event }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-[14px] bg-[#f3f2f7]">
+      <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-subtle">
         {failed ? (
-          <div className="flex flex-col items-center gap-2 text-sm text-[#a3a3a3]">
+          <div className="flex flex-col items-center gap-2 text-sm text-ink-subtle">
             <ImageOff className="size-8" />
             ไม่พบไฟล์ภาพ Heatmap
           </div>
@@ -57,8 +57,8 @@ function HeatmapBody({ event }) {
       <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[9rem_1fr]">
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
-            <dt className="text-[#a3a3a3]">{label}</dt>
-            <dd className="font-medium text-[#464255]">{value}</dd>
+            <dt className="text-ink-subtle">{label}</dt>
+            <dd className="font-medium text-ink-muted">{value}</dd>
           </div>
         ))}
       </dl>

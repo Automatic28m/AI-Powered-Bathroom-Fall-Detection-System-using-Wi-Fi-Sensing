@@ -45,26 +45,32 @@ export default function FallDashboard({ userName }) {
     {
       label: 'เหตุการณ์ล้มวันนี้',
       value: stats?.totals.today,
+      unit: 'ครั้ง',
       icon: AlertTriangle,
-      tone: 'bg-[#ff5b5b]/15 text-[#ff5b5b]',
+      tone: 'bg-danger/15 text-danger-strong',
+      valueTone: 'text-danger-strong',
     },
     {
       label: 'บ้านทั้งหมด',
       value: stats?.totals.houses,
+      unit: 'หลัง',
       icon: Home,
-      tone: 'bg-[#00b074]/15 text-[#00b074]',
+      tone: 'bg-primary/15 text-primary-strong',
     },
     {
       label: 'ห้องน้ำทั้งหมด',
       value: stats?.totals.bathrooms,
+      unit: 'ห้อง',
       icon: ShowerHead,
-      tone: 'bg-[#2d9cdb]/15 text-[#2d9cdb]',
+      tone: 'bg-info/15 text-info',
     },
     {
       label: 'ควรปรับเทียบใหม่',
       value: stats?.calibration.due,
+      unit: 'ห้อง',
       icon: Building2,
-      tone: 'bg-[#f7c604]/15 text-[#d6ab00]',
+      tone: 'bg-warning/15 text-warning-strong',
+      valueTone: 'text-warning-strong',
     },
   ]
 
@@ -72,20 +78,20 @@ export default function FallDashboard({ userName }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-[#464255] sm:text-[2rem]">ภาพรวมระบบ</h1>
-          <p className="mt-1 text-sm text-[#a3a3a3]">
+          <h1 className="text-2xl font-bold text-ink sm:text-3xl">ภาพรวมระบบ</h1>
+          <p className="mt-1 text-sm text-ink-subtle">
             ยินดีต้อนรับกลับมา, {userName} · ติดตามเหตุการณ์การล้มแบบเรียลไทม์ทุกบ้าน
           </p>
         </div>
-        <label className="flex items-center gap-3 rounded-[14px] bg-white px-4 py-2 shadow-[0_4px_8px_0_rgb(0_0_0/0.04)]">
-          <span className="flex size-9 items-center justify-center rounded-[10px] bg-[#2d9cdb]/15 text-[#2d9cdb]">
+        <label className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-2 shadow-card">
+          <span className="flex size-9 items-center justify-center rounded-[10px] bg-info/15 text-info">
             <CalendarDays className="size-5" />
           </span>
           <span className="sr-only">ช่วงเวลาของกราฟ</span>
           <select
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
-            className="bg-transparent pr-2 text-sm font-semibold text-[#464255] focus:outline-none"
+            className="bg-transparent pr-2 text-sm font-semibold text-ink focus:outline-none"
           >
             {PERIODS.map((d) => (
               <option key={d} value={d}>
@@ -97,56 +103,61 @@ export default function FallDashboard({ userName }) {
       </div>
 
       {statsError && (
-        <p role="alert" className="rounded-[14px] bg-[#ff5b5b]/15 px-4 py-3 text-sm text-[#e64545]">
+        <p role="alert" className="rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger-strong">
           {statsError}
         </p>
       )}
 
       {/* Stat cards */}
-      <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => {
           const Icon = card.icon
           return (
-            <div key={card.label} className="sedap-card flex items-center gap-5">
-              <span
-                className={`flex size-16 shrink-0 items-center justify-center rounded-full ${card.tone}`}
-              >
-                <Icon className="size-7" />
-              </span>
-              <div>
-                <p className="text-3xl font-bold leading-none text-[#464255]">
-                  {card.value ?? '—'}
-                </p>
-                <p className="mt-2 text-sm text-[#464255]">{card.label}</p>
+            <div key={card.label} className="sedap-card p-5">
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-sm text-ink-subtle">{card.label}</p>
+                <span
+                  className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${card.tone}`}
+                >
+                  <Icon className="size-5" />
+                </span>
               </div>
+              <p className="mt-2 flex items-baseline gap-2">
+                <span
+                  className={`font-brand text-4xl font-bold leading-none ${card.valueTone ?? 'text-ink'}`}
+                >
+                  {card.value ?? '—'}
+                </span>
+                <span className="text-xs text-ink-subtle">{card.unit}</span>
+              </p>
             </div>
           )
         })}
       </div>
 
       {/* Charts */}
-      <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
+      <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
         <section className="sedap-card">
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-lg font-bold text-[#464255]">กราฟเหตุการณ์ล้ม {days} วัน</h2>
-            <p className="text-sm text-[#a3a3a3]">
+            <h2 className="text-base font-bold text-ink">กราฟเหตุการณ์ล้ม {days} วัน</h2>
+            <p className="text-sm text-ink-subtle">
               รวม{' '}
-              <span className="font-semibold text-[#464255]">{stats?.totals.period ?? '—'}</span>{' '}
+              <span className="font-semibold text-ink-muted">{stats?.totals.period ?? '—'}</span>{' '}
               ครั้ง
             </p>
           </div>
           {stats ? (
             <FallsPerDayChart series={stats.series} />
           ) : (
-            <div className="h-64 animate-pulse rounded-[14px] bg-[#f3f2f7]" />
+            <div className="h-64 animate-pulse rounded-xl bg-subtle" />
           )}
         </section>
         <section className="sedap-card">
-          <h2 className="mb-6 text-lg font-bold text-[#464255]">สถานะการปรับเทียบ</h2>
+          <h2 className="mb-6 text-base font-bold text-ink">สถานะการปรับเทียบ</h2>
           {stats ? (
             <CalibrationDonut calibration={stats.calibration} />
           ) : (
-            <div className="mx-auto size-48 animate-pulse rounded-full bg-[#f3f2f7]" />
+            <div className="mx-auto size-48 animate-pulse rounded-full bg-subtle" />
           )}
         </section>
       </div>
@@ -154,7 +165,7 @@ export default function FallDashboard({ userName }) {
       {/* Latest falls */}
       <section className="sedap-card p-0">
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-6">
-          <h2 className="text-lg font-bold text-[#464255]">เหตุการณ์การล้มล่าสุด (ทุกบ้าน)</h2>
+          <h2 className="text-base font-bold text-ink">เหตุการณ์การล้มล่าสุด (ทุกบ้าน)</h2>
           <Link href="/admin/falls" className="sedap-btn-outline h-10">
             ดูประวัติทั้งหมด
             <ArrowRight className="size-4" />

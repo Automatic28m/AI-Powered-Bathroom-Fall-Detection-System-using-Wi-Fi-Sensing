@@ -22,28 +22,28 @@ export default function FallAlertBanner() {
       {alerts.slice(0, SHOWN).map((a) => (
         <div
           key={a.id}
-          className="flex items-start gap-3 rounded-[14px] border border-[#ff5b5b]/30 bg-[#ff5b5b]/10 p-4 shadow-[0_4px_8px_0_rgb(0_0_0/0.04)]"
+          className="flex items-start gap-3 rounded-xl border border-danger/30 bg-danger/10 p-4 shadow-card"
         >
-          <AlertTriangle className="mt-0.5 size-5 shrink-0 text-[#e64545]" />
+          <AlertTriangle className="mt-0.5 size-5 shrink-0 text-danger-strong" />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-[#8f2a2a]">
+            <p className="text-sm font-bold text-danger-strong">
               พบการล้ม — {a.bathroom.name}, {a.bathroom.house.name}
             </p>
-            <p className="mt-0.5 text-xs text-[#e64545]">
+            <p className="mt-0.5 text-xs text-danger-strong">
               {formatTime(a.detectedAt)} · ความเชื่อมั่น {formatConfidence(a.confidence)}
             </p>
           </div>
           <button
             type="button"
             onClick={() => setViewing(a)}
-            className="shrink-0 text-xs font-semibold text-[#e64545] hover:underline"
+            className="shrink-0 text-xs font-semibold text-danger-strong hover:underline"
           >
             ดู Heatmap
           </button>
           <button
             type="button"
             onClick={() => dismiss(a.id)}
-            className="-m-1 shrink-0 rounded-lg p-1 text-[#e64545] hover:bg-[#ff5b5b]/15"
+            className="-m-1 shrink-0 rounded-lg p-1 text-danger-strong hover:bg-danger/15"
             aria-label="ปิดการแจ้งเตือนนี้"
           >
             <X className="size-4" />
@@ -51,7 +51,7 @@ export default function FallAlertBanner() {
         </div>
       ))}
       {alerts.length > SHOWN && (
-        <p className="flex items-center justify-between px-1 text-xs text-[#e64545]">
+        <p className="flex items-center justify-between px-1 text-xs text-danger-strong">
           และการล้มอีก {alerts.length - SHOWN} รายการ
           <button type="button" onClick={dismissAll} className="font-semibold hover:underline">
             ปิดทั้งหมด

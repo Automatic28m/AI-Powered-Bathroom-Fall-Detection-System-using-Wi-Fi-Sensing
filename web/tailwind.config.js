@@ -1,56 +1,44 @@
 /** @type {import('tailwindcss').Config} */
+
+// Every color is a CSS variable (an "R G B" triplet set in app/globals.css), so one
+// class works in light and dark mode and still takes opacity: bg-primary/15.
+/** @param {string} name */
+const v = (name) => `rgb(var(--c-${name}) / <alpha-value>)`
+
 module.exports = {
   content: ['./app/**/*.{js,jsx}', './components/**/*.{js,jsx}'],
+  // Dark mode follows the "dark" class on <html>, set by ThemeToggle (see app/layout.js)
+  darkMode: 'class',
   theme: {
     extend: {
       fontFamily: {
-        sans: ['var(--font-noto-thai)', 'var(--font-barlow)', 'system-ui', 'sans-serif'],
-        brand: ['var(--font-poppins)', 'var(--font-barlow)', 'sans-serif'],
+        sans: ['var(--font-plex-thai)', 'system-ui', 'sans-serif'],
+        brand: ['var(--font-grotesk)', 'var(--font-plex-thai)', 'sans-serif'],
       },
       colors: {
-        primary: {
-          DEFAULT: '#00b074',
-          light: '#4cc89e',
-          dark: '#009663',
-          darker: '#005a3b',
-        },
-        secondary: {
-          DEFAULT: '#5e6c93',
-          light: '#8e98b3',
-          dark: '#4b5776',
-        },
-        info: {
-          DEFAULT: '#2d9cdb',
-          light: '#6cbae6',
-          dark: '#1f84bd',
-        },
-        danger: {
-          DEFAULT: '#ff5b5b',
-          light: '#ff8c8c',
-          dark: '#e64545',
-        },
-        warning: {
-          DEFAULT: '#f7c604',
-          light: '#fad74f',
-          dark: '#d6ab00',
-        },
-        surface: {
-          DEFAULT: '#ffffff',
-          subtle: '#f3f2f7',
-          muted: '#ebeaf1',
-          border: '#ebebeb',
-        },
-        ink: {
-          DEFAULT: '#333333',
-          muted: '#464255',
-          subtle: '#a3a3a3',
+        page: v('page'),
+        surface: v('surface'),
+        subtle: v('subtle'),
+        line: { DEFAULT: v('line'), strong: v('line-strong') },
+        ink: { DEFAULT: v('ink'), muted: v('ink-muted'), subtle: v('ink-subtle') },
+        primary: { DEFAULT: v('primary'), strong: v('primary-strong') },
+        danger: { DEFAULT: v('danger'), strong: v('danger-strong') },
+        warning: { DEFAULT: v('warning'), strong: v('warning-strong') },
+        info: v('info'),
+        secondary: v('secondary'),
+        // Sidebar: dark navy in both modes (A2 "Midnight Sidebar")
+        nav: {
+          DEFAULT: v('nav'),
+          hover: v('nav-hover'),
+          text: v('nav-text'),
+          muted: v('nav-muted'),
         },
       },
       borderRadius: {
-        card: '14px',
+        card: '16px',
       },
       boxShadow: {
-        card: '0 4px 8px 0 rgb(0 0 0 / 0.04)',
+        card: '0 1px 2px 0 rgb(15 27 43 / 0.06)',
       },
     },
   },

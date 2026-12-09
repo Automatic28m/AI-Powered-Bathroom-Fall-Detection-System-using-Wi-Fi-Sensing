@@ -34,7 +34,7 @@ relative `heatmap_path`, the `result` JSON, `alerts_enabled` and `NOTIFY baselin
 ## Stack
 
 Next.js 15.5 (App Router, JavaScript + JSDoc) · Better Auth 1.7 · Prisma 6.19 + PostgreSQL 16 · zod 4 ·
-Tailwind CSS + Sedap template (MIT) · Recharts · SSE over PostgreSQL `LISTEN/NOTIFY` (`pg`)
+Tailwind CSS (light/dark theme, [`DesignSystem.md`](../docs/DesignSystem.md)) · Recharts · SSE over PostgreSQL `LISTEN/NOTIFY` (`pg`)
 
 | Folder        | What                                                                                 |
 | ------------- | ------------------------------------------------------------------------------------ |
@@ -96,5 +96,9 @@ Branch off `develop`, Conventional Commits (`feat(web): ...`), PR into `develop`
 Changes to `prisma/` need พัลลภ + พลกฤต. Run `npm run lint` and `npm run format` before committing. Check the role
 on the server in every route, validate input with zod, and write an `audit_logs` row in the same transaction as each change.
 
-**Credits:** UI adapted from the **Sedap** template, © 2026 Hummingbird UI, distributed by ThemeWagon (MIT). The free
-version requires credit, so the ThemeWagon link in the sidebar and login page must stay. License: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+**CI** ([`.github/workflows/web-ci.yml`](../.github/workflows/web-ci.yml)) runs on every PR and on pushes to `develop`/`main`
+that touch `web/`: ESLint, `prettier --check`, `prisma validate` and `npm run build`, then the end-to-end test against a
+fresh PostgreSQL 16 (migrate, seed, `npm start`, `npm run test:e2e`). A red check means the PR should not be merged.
+
+**Credits:** UI adapted from the **Sedap** template, © 2026 Hummingbird UI, distributed by ThemeWagon (MIT). The MIT
+copyright notice is kept in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

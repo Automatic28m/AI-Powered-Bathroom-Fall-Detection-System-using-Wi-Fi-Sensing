@@ -2,31 +2,76 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Theme colors as "R G B" triplets, used by tailwind.config.js. Light is the default;
+   the "dark" class on <html> switches every color at once. See docs/DesignSystem.md. */
 @layer base {
-  html {
+  :root {
     color-scheme: light;
+    --c-page: 238 241 245;
+    --c-surface: 255 255 255;
+    --c-subtle: 244 246 249;
+    --c-line: 227 231 238;
+    --c-line-strong: 207 214 224;
+    --c-ink: 28 36 51;
+    --c-ink-muted: 59 68 86;
+    --c-ink-subtle: 98 108 125;
+    --c-primary: 14 159 110;
+    --c-primary-strong: 10 122 85;
+    --c-danger: 229 72 77;
+    --c-danger-strong: 180 35 35;
+    --c-warning: 232 180 0;
+    --c-warning-strong: 138 106 0;
+    --c-info: 45 143 213;
+    --c-secondary: 91 106 138;
+    --c-nav: 15 27 43;
+    --c-nav-hover: 28 44 66;
+    --c-nav-text: 196 206 222;
+    --c-nav-muted: 138 151 171;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --c-page: 9 14 22;
+    --c-surface: 17 25 38;
+    --c-subtle: 24 34 50;
+    --c-line: 31 42 58;
+    --c-line-strong: 44 58 79;
+    --c-ink: 230 237 243;
+    --c-ink-muted: 196 206 222;
+    --c-ink-subtle: 138 151 171;
+    --c-primary: 16 170 120;
+    --c-primary-strong: 61 220 151;
+    --c-danger: 255 107 107;
+    --c-danger-strong: 255 154 154;
+    --c-warning: 245 197 66;
+    --c-warning-strong: 245 197 66;
+    --c-info: 79 176 236;
+    --c-secondary: 154 167 192;
+    --c-nav: 11 18 30;
+    --c-nav-hover: 24 36 54;
+    --c-nav-text: 196 206 222;
+    --c-nav-muted: 138 151 171;
   }
 
   body {
-    background-color: #f3f2f7;
-    color: #333333;
+    @apply bg-page text-ink;
   }
 }
 
 @layer components {
   .sedap-card {
-    @apply rounded-[14px] bg-white p-6 shadow-[0_4px_8px_0_rgb(0_0_0/0.04)];
+    @apply rounded-card border border-line bg-surface p-6 shadow-card;
   }
 
   .sedap-input {
-    @apply h-12 w-full rounded-[14px] border border-[#ebebeb] bg-white px-4 text-sm text-[#333333] placeholder-[#a3a3a3] transition-colors hover:border-[#d0d6de] focus:border-[#00b074] focus:outline-none;
+    @apply h-12 w-full rounded-xl border border-line bg-surface px-4 text-sm text-ink placeholder-ink-subtle transition-colors hover:border-line-strong focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20;
   }
 
   .sedap-btn-primary {
-    @apply inline-flex h-12 items-center justify-center gap-2 rounded-[14px] bg-[#00b074] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#009663] disabled:opacity-50;
+    @apply inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary-strong disabled:opacity-50 dark:hover:bg-primary/85;
   }
 
   .sedap-btn-outline {
-    @apply inline-flex h-11 items-center justify-center gap-2 rounded-[14px] border border-[#ebebeb] bg-white px-4 text-sm font-medium text-[#464255] transition-colors hover:bg-[#f3f2f7];
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-medium text-ink-muted transition-colors hover:bg-subtle;
   }
 }

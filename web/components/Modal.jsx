@@ -34,11 +34,11 @@ export default function Modal({ open, title, onClose, children, maxWidth = 'max-
         className={`sedap-card relative w-full ${maxWidth} p-6 sm:p-8`}
       >
         <div className="mb-6 flex items-start justify-between gap-4">
-          <h2 className="text-xl font-semibold text-[#464255]">{title}</h2>
+          <h2 className="text-xl font-semibold text-ink">{title}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#a3a3a3] hover:bg-[#f3f2f7] hover:text-[#464255]"
+            className="rounded-lg p-1.5 text-ink-subtle hover:bg-subtle hover:text-ink-muted"
             aria-label="ปิด"
           >
             <X className="size-5" />

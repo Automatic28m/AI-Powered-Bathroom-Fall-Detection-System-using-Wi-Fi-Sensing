@@ -5,10 +5,10 @@
  */
 export default function TableStates({ colSpan, loading, error, empty, emptyText }) {
   let text = ''
-  let tone = 'text-[#a3a3a3]'
+  let tone = 'text-ink-subtle'
   if (error) {
     text = error
-    tone = 'text-[#e64545]'
+    tone = 'text-danger-strong'
   } else if (loading && empty) text = 'กำลังโหลด…'
   else if (!loading && empty) text = emptyText
   if (!text) return null

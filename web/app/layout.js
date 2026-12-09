@@ -1,25 +1,20 @@
-// Root layout — Sedap-inspired light theme with Noto Sans Thai + Barlow + Poppins
+// Root layout — "Midnight Sidebar" theme (light + dark) with IBM Plex Sans Thai + Space Grotesk
 // See docs/DesignSystem.md §3
 
-import { Barlow, Noto_Sans_Thai, Poppins } from 'next/font/google'
+import { IBM_Plex_Sans_Thai, Space_Grotesk } from 'next/font/google'
+import { THEME_INIT_SCRIPT } from '@/lib/theme'
 import './globals.css'
 
-const barlow = Barlow({
-  subsets: ['latin'],
+const plexThai = IBM_Plex_Sans_Thai({
+  subsets: ['thai', 'latin'],
   weight: ['400', '500', '600', '700'],
-  variable: '--font-barlow',
+  variable: '--font-plex-thai',
 })
 
-const notoThai = Noto_Sans_Thai({
-  subsets: ['thai'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-noto-thai',
-})
-
-const poppins = Poppins({
+const grotesk = Space_Grotesk({
   subsets: ['latin'],
-  weight: ['700'],
-  variable: '--font-poppins',
+  weight: ['500', '700'],
+  variable: '--font-grotesk',
 })
 
 /** @type {import('next').Metadata} */
@@ -33,8 +28,13 @@ export const metadata = {
  */
 export default function RootLayout({ children }) {
   return (
-    <html lang="th" className={`${barlow.variable} ${notoThai.variable} ${poppins.variable}`}>
-      <body className="bg-[#f3f2f7] font-sans text-[#333333] antialiased">{children}</body>
+    // suppressHydrationWarning: THEME_INIT_SCRIPT adds the "dark" class before React loads
+    <html lang="th" className={`${plexThai.variable} ${grotesk.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Sets light/dark before the first paint, so the page never flashes the wrong theme */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="bg-page font-sans text-ink antialiased">{children}</body>
     </html>
   )
 }

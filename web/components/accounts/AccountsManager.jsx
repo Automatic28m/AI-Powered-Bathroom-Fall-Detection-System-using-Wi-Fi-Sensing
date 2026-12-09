@@ -10,8 +10,8 @@ import AccountFormModal from './AccountFormModal'
 const PAGE_SIZE = 20
 
 const ROLE_BADGE = {
-  admin: { label: 'ผู้ดูแลระบบ', className: 'bg-[#2d9cdb]/15 text-[#2d9cdb]' },
-  user: { label: 'ผู้ใช้งาน', className: 'bg-[#00b074]/15 text-[#009663]' },
+  admin: { label: 'ผู้ดูแลระบบ', className: 'bg-info/15 text-info' },
+  user: { label: 'ผู้ใช้งาน', className: 'bg-primary/15 text-primary-strong' },
 }
 
 /**
@@ -153,8 +153,10 @@ export default function AccountsManager({ currentUserId }) {
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-[#464255] sm:text-[2rem]">จัดการบัญชีผู้ใช้งาน</h1>
-          <p className="mt-1 text-sm text-[#a3a3a3]">เพิ่มบัญชีผู้ดูแลระบบและผู้ใช้งาน เปิดหรือปิดการใช้งานบัญชี</p>
+          <h1 className="text-2xl font-bold text-ink sm:text-3xl">จัดการบัญชีผู้ใช้งาน</h1>
+          <p className="mt-1 text-sm text-ink-subtle">
+            เพิ่มบัญชีผู้ดูแลระบบและผู้ใช้งาน เปิดหรือปิดการใช้งานบัญชี
+          </p>
         </div>
         <div className="flex flex-wrap gap-3">
           <button
@@ -173,10 +175,10 @@ export default function AccountsManager({ currentUserId }) {
       {notice && (
         <p
           role={notice.tone === 'error' ? 'alert' : 'status'}
-          className={`rounded-[14px] px-4 py-3 text-sm font-medium ${
+          className={`rounded-xl px-4 py-3 text-sm font-medium ${
             notice.tone === 'error'
-              ? 'bg-[#ff5b5b]/15 text-[#e64545]'
-              : 'bg-[#00b074]/15 text-[#009663]'
+              ? 'bg-danger/15 text-danger-strong'
+              : 'bg-primary/15 text-primary-strong'
           }`}
         >
           {notice.message}
@@ -185,7 +187,7 @@ export default function AccountsManager({ currentUserId }) {
 
       <div className="sedap-card p-0">
         {/* Filters */}
-        <div className="flex flex-col gap-3 border-b border-[#ebebeb] p-4 sm:flex-row sm:items-center sm:p-6">
+        <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center sm:p-6">
           <div className="relative flex-1">
             <input
               type="search"
@@ -195,7 +197,7 @@ export default function AccountsManager({ currentUserId }) {
               className="sedap-input pr-11"
               aria-label="ค้นหาบัญชี"
             />
-            <Search className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-[#a3a3a3]" />
+            <Search className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-ink-subtle" />
           </div>
           <select
             value={role}
@@ -215,7 +217,7 @@ export default function AccountsManager({ currentUserId }) {
         {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[880px] text-left text-sm">
-            <thead className="bg-[#f3f2f7]/60 text-xs font-semibold uppercase text-[#464255]">
+            <thead className="bg-subtle/60 text-xs font-semibold uppercase text-ink-muted">
               <tr>
                 <th className="px-6 py-3">ชื่อผู้ใช้</th>
                 <th className="px-4 py-3">อีเมล</th>
@@ -227,24 +229,24 @@ export default function AccountsManager({ currentUserId }) {
                 <th className="px-6 py-3 text-right">จัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#ebebeb]">
+            <tbody className="divide-y divide-line">
               {loading && data.items.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-6 py-10 text-center text-[#a3a3a3]">
+                  <td colSpan={8} className="px-6 py-10 text-center text-ink-subtle">
                     กำลังโหลด…
                   </td>
                 </tr>
               )}
               {loadError && (
                 <tr>
-                  <td colSpan={8} className="px-6 py-10 text-center text-[#e64545]">
+                  <td colSpan={8} className="px-6 py-10 text-center text-danger-strong">
                     {loadError}
                   </td>
                 </tr>
               )}
               {!loading && !loadError && data.items.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-6 py-10 text-center text-[#a3a3a3]">
+                  <td colSpan={8} className="px-6 py-10 text-center text-ink-subtle">
                     ไม่พบบัญชีที่ตรงกับเงื่อนไข
                   </td>
                 </tr>
@@ -253,17 +255,17 @@ export default function AccountsManager({ currentUserId }) {
                 const isSelf = a.id === currentUserId
                 const badge = ROLE_BADGE[a.role]
                 return (
-                  <tr key={a.id} className="hover:bg-[#f3f2f7]/50">
+                  <tr key={a.id} className="hover:bg-subtle/50">
                     <td className="px-6 py-4">
-                      <p className="font-semibold text-[#464255]">
+                      <p className="font-semibold text-ink-muted">
                         {a.username}
                         {isSelf && (
-                          <span className="ml-2 text-xs font-normal text-[#a3a3a3]">(คุณ)</span>
+                          <span className="ml-2 text-xs font-normal text-ink-subtle">(คุณ)</span>
                         )}
                       </p>
-                      <p className="text-xs text-[#a3a3a3]">{a.fullName}</p>
+                      <p className="text-xs text-ink-subtle">{a.fullName}</p>
                     </td>
-                    <td className="px-4 py-4 text-[#333333]">{a.email}</td>
+                    <td className="px-4 py-4 text-ink">{a.email}</td>
                     <td className="px-4 py-4">
                       <span
                         className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${badge.className}`}
@@ -271,13 +273,13 @@ export default function AccountsManager({ currentUserId }) {
                         {badge.label}
                       </span>
                     </td>
-                    <td className="px-4 py-4 text-[#333333]">
+                    <td className="px-4 py-4 text-ink">
                       {a.role === 'user' ? (a.house?.name ?? '—') : '—'}
                     </td>
-                    <td className="px-4 py-4 text-center text-[#333333]">
+                    <td className="px-4 py-4 text-center text-ink">
                       {a.role === 'user' ? a.watchedCount : '—'}
                     </td>
-                    <td className="px-4 py-4 text-[#a3a3a3]">{formatDate(a.createdAt)}</td>
+                    <td className="px-4 py-4 text-ink-subtle">{formatDate(a.createdAt)}</td>
                     <td className="px-4 py-4">
                       {a.role === 'user' ? (
                         <button
@@ -296,23 +298,23 @@ export default function AccountsManager({ currentUserId }) {
                         >
                           <span
                             className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${
-                              a.isActive ? 'bg-[#00b074]' : 'bg-[#d0d6de]'
+                              a.isActive ? 'bg-primary' : 'bg-line-strong'
                             }`}
                           >
                             <span
-                              className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-transform ${
+                              className={`absolute top-0.5 size-5 rounded-full bg-surface shadow transition-transform ${
                                 a.isActive ? 'translate-x-[22px]' : 'translate-x-0.5'
                               }`}
                             />
                           </span>
                           <span
-                            className={`text-xs font-semibold ${a.isActive ? 'text-[#009663]' : 'text-[#5e6c93]'}`}
+                            className={`text-xs font-semibold ${a.isActive ? 'text-primary-strong' : 'text-secondary'}`}
                           >
                             {a.isActive ? 'เปิด' : 'ปิด'}
                           </span>
                         </button>
                       ) : (
-                        <span className="inline-flex items-center rounded-full bg-[#00b074]/15 px-3 py-1 text-xs font-semibold text-[#009663]">
+                        <span className="inline-flex items-center rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold text-primary-strong">
                           ใช้งาน
                         </span>
                       )}
@@ -326,7 +328,7 @@ export default function AccountsManager({ currentUserId }) {
                             setActionError('')
                             setPendingAction({ kind: 'delete', account: a })
                           }}
-                          className="inline-flex size-9 items-center justify-center rounded-[10px] text-[#ff5b5b] transition-colors hover:bg-[#ff5b5b]/15"
+                          className="inline-flex size-9 items-center justify-center rounded-[10px] text-danger transition-colors hover:bg-danger/15"
                           aria-label={`ลบบัญชี ${a.username}`}
                           title="ลบบัญชี"
                         >
@@ -342,7 +344,7 @@ export default function AccountsManager({ currentUserId }) {
         </div>
 
         {/* Pagination */}
-        <div className="flex items-center justify-between gap-4 border-t border-[#ebebeb] px-4 py-4 text-sm text-[#a3a3a3] sm:px-6">
+        <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-4 text-sm text-ink-subtle sm:px-6">
           <span>ทั้งหมด {data.total} บัญชี</span>
           <div className="flex items-center gap-2">
             <button
@@ -354,7 +356,7 @@ export default function AccountsManager({ currentUserId }) {
             >
               <ChevronLeft className="size-4" />
             </button>
-            <span className="text-[#464255]">
+            <span className="text-ink-muted">
               {page} / {totalPages}
             </span>
             <button

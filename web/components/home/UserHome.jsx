@@ -32,22 +32,20 @@ export default function UserHome() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-[#464255] sm:text-[2rem]">
-          {me?.house?.name ?? 'บ้านของฉัน'}
-        </h1>
-        <p className="mt-1 text-sm text-[#a3a3a3]">
+        <h1 className="text-2xl font-bold text-ink sm:text-3xl">{me?.house?.name ?? 'บ้านของฉัน'}</h1>
+        <p className="mt-1 text-sm text-ink-subtle">
           {me?.house?.address ?? 'ภาพรวมห้องน้ำที่ติดตามและเหตุการณ์การล้มล่าสุด'}
         </p>
       </div>
 
       {meError && (
-        <p role="alert" className="rounded-[14px] bg-[#ff5b5b]/15 px-4 py-3 text-sm text-[#e64545]">
+        <p role="alert" className="rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger-strong">
           {meError}
         </p>
       )}
 
       {noHouse && (
-        <div className="flex items-start gap-3 rounded-[14px] bg-[#2d9cdb]/15 p-4 text-sm text-[#2d9cdb]">
+        <div className="flex items-start gap-3 rounded-xl bg-info/15 p-4 text-sm text-info">
           <Info className="mt-0.5 size-5 shrink-0" />
           บัญชีของคุณยังไม่ได้เชื่อมกับบ้าน กรุณาติดต่อผู้ดูแลระบบเพื่อจับคู่บ้านและห้องน้ำที่ต้องการติดตาม
         </div>
@@ -55,21 +53,21 @@ export default function UserHome() {
 
       <div className="grid gap-6 sm:grid-cols-2">
         <div className="sedap-card flex items-center gap-5">
-          <span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-[#00b074]/15 text-[#00b074]">
-            <ShowerHead className="size-7" />
+          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary-strong">
+            <ShowerHead className="size-6" />
           </span>
           <div className="min-w-0">
-            <p className="text-3xl font-bold leading-none text-[#464255]">
+            <p className="font-brand text-4xl font-bold leading-none text-ink">
               {me ? me.watches.length : '—'}
               {me && me.bathroomCount > 0 && (
-                <span className="text-base font-medium text-[#a3a3a3]"> / {me.bathroomCount}</span>
+                <span className="text-base font-medium text-ink-subtle"> / {me.bathroomCount}</span>
               )}
             </p>
-            <p className="mt-2 text-sm text-[#464255]">ห้องน้ำที่ติดตาม</p>
+            <p className="mt-2 text-sm text-ink-muted">ห้องน้ำที่ติดตาม</p>
             {me && me.watches.length > 0 && (
               <Link
                 href="/home/alerts"
-                className="mt-1 inline-flex items-center gap-1 text-xs text-[#00b074] hover:underline"
+                className="mt-1 inline-flex items-center gap-1 text-xs text-primary-strong hover:underline"
               >
                 <Bell className="size-3.5" />
                 เปิดแจ้งเตือน {alertsOn} ห้อง
@@ -79,16 +77,16 @@ export default function UserHome() {
         </div>
 
         <div className="sedap-card flex items-center gap-5">
-          <span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-[#2d9cdb]/15 text-[#2d9cdb]">
-            <Users className="size-7" />
+          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-info/15 text-info">
+            <Users className="size-6" />
           </span>
           <div className="min-w-0">
-            <p className="text-3xl font-bold leading-none text-[#464255]">
+            <p className="font-brand text-4xl font-bold leading-none text-ink">
               {me ? me.members.length : '—'}
             </p>
-            <p className="mt-2 text-sm text-[#464255]">สมาชิกในบ้านเดียวกัน</p>
+            <p className="mt-2 text-sm text-ink-muted">สมาชิกในบ้านเดียวกัน</p>
             {me && me.members.length > 0 && (
-              <p className="mt-1 truncate text-xs text-[#a3a3a3]">
+              <p className="mt-1 truncate text-xs text-ink-subtle">
                 {me.members.map((m) => m.fullName).join(', ')}
               </p>
             )}
@@ -98,7 +96,7 @@ export default function UserHome() {
 
       <section className="sedap-card p-0">
         <div className="p-4 sm:px-6">
-          <h2 className="text-lg font-bold text-[#464255]">การล้มล่าสุดในบ้านของคุณ</h2>
+          <h2 className="text-base font-bold text-ink">การล้มล่าสุดในบ้านของคุณ</h2>
         </div>
         <FallTable
           items={falls.data.items}

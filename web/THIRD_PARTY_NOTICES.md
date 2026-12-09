@@ -9,7 +9,7 @@ The UI layout, design tokens and components (`app/`, `components/`, `app/globals
 - Design: Peterdraw
 - Code: Hummingbird UI (https://hbui.dev), made and distributed by ThemeWagon (https://themewagon.com/themes/sedap/)
 - License: MIT (the `LICENSE` file shipped with the download), plus ThemeWagon's free-theme terms (https://themewagon.com/license)
-- Attribution: the free version is marked "Credit required", so the app keeps a "Template: Sedap … ThemeWagon" credit link in the sidebar and on the login page.
+- Attribution: the MIT copyright and license notice is kept in this file. The app no longer shows an on-screen template credit.
 - Not allowed under ThemeWagon's free-theme terms: compiling its themes into a competing theme service, or using them in derivative themes or theme generators. This project does neither.
 
 ```

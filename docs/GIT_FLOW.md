@@ -10,7 +10,7 @@ How we use Git and GitHub. Keep it simple: **one integration branch (`develop`),
 ├─ gateway/      Pi Zero 2 W serial → UDP (Python)  ศักดา
 ├─ ai/           AI service + training (Python)     พัลลภ
 ├─ web/          Next.js app (JavaScript)           พลกฤต   ← project README.md lives here
-├─ infra/        docker-compose, cloudflared, WSL2  พัลลภ
+├─ infra/        docker-compose, server deployment  พัลลภ
 ├─ docs/         PRD, Design, Contract, etc.        all
 └─ .github/      PR template (the only file kept at the root)
 ```

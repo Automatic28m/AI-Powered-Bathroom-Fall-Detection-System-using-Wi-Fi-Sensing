@@ -56,7 +56,7 @@ sudo nano /etc/csi-gateway.conf
 ```bash
 python3 -m csi_gateway.main
 # or override config via CLI:
-python3 -m csi_gateway.main --server 192.168.1.100 --port 5005 --serial /dev/ttyUSB0
+python3 -m csi_gateway.main --server 192.168.1.100 --port 8105 --serial /dev/ttyUSB0
 ```
 
 ### Run as a systemd service

@@ -163,11 +163,11 @@ Times are measured from the end of the fall motion.
 | Storage | 512 GB NVMe SSD |
 | Mainboard | Gigabyte Z370 AORUS Ultra Gaming 2.0 |
 | Network | Ethernet |
-| OS | Windows 11 Pro 64-bit (25H2) |
+| OS | Ubuntu Server 26.04.1 LTS (64-bit) |
 
 **What this means for the design:**
 - **12 GB of VRAM limits the model size.** It fits a VLM of about 2 to 4B parameters at full precision, or about 7B when quantized (AWQ/GPTQ). LoRA fine-tuning of a 7B model needs QLoRA.
-- **vLLM doesn't run natively on Windows.** It has to run in **WSL2** or Docker with GPU passthrough.
+- **vLLM runs in Docker with GPU access.** The server is shared: we use rootless Docker and host ports 8100–8199, and a server admin has to set up the GPU driver (`Design.md` §9).
 - **The CPU is the weak spot** (6 threads). Heatmap generation and the backend have to stay lightweight, or move to the GPU.
 - Turning on XMP in the BIOS would raise RAM bandwidth for free.
 

@@ -25,9 +25,9 @@ export const auth = betterAuth({
   // accounts.id and the auth tables use Postgres SERIAL ids
   advanced: {
     database: { generateId: 'serial' },
-    // Behind Cloudflare Tunnel every request comes from cloudflared, so the login
-    // rate limit must key on the visitor IP that Cloudflare forwards.
-    ipAddress: { ipAddressHeaders: ['cf-connecting-ip', 'x-forwarded-for'] },
+    // Behind Tailscale Funnel every request comes from the local proxy, so the login
+    // rate limit must key on the visitor IP that the proxy forwards.
+    ipAddress: { ipAddressHeaders: ['x-forwarded-for'] },
   },
 
   // Admins create every account (Scope 1.3.6), so public sign-up is off.

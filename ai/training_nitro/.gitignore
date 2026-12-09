@@ -1,0 +1,8 @@
+# training output written when WORK_DIR points inside this folder
+work/
+runs/
+cache/
+torch/
+# the recordings are shared as dataset.zip (Google Drive), not through Git
+dataset/
+dataset.zip

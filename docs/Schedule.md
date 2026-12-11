@@ -47,13 +47,13 @@ We review this at the **Tuesday 1:00 PM meeting**. If a task slips, update this 
 | Week | Task |
 |---|---|
 | W1–W2 | Server setup: Ubuntu, rootless Docker, PostgreSQL, vLLM test serve |
-| W1–W3 | Test the VLM candidates on the RTX 4070: does it serve, does LoRA train? (`Design.md` §13) |
+| W1–W3 | Test the VLM candidates: does LoRA train on the Acer Nitro, does the result serve on the RTX 4070? (`Design.md` §13) |
 | W2–W3 | Review the Prisma schema with พลกฤต → **M2** |
 | W2–W5 | AI service: UDP ingest, ring buffer, filtering, DAPD heatmaps |
 | W4–W5 | Write `Evaluation.md` + volunteer consent form |
 | W6–W7 | Zero-shot and few-shot experiments |
-| W6–W9 | R(2+1)D baseline |
-| W7–W10 | LoRA / QLoRA experiments → **M6** |
+| W6–W9 | R(2+1)D baseline (trained on the Acer Nitro) |
+| W7–W10 | LoRA / QLoRA experiments on the Acer Nitro → **M6** |
 | W8–W10 | Real-time pipeline: motion gate → VLM → fall event → NOTIFY |
 | W9–W10 | Email alerts (SMTP) + `alert_deliveries` |
 | W10–W11 | Tailscale Funnel + public deployment |
@@ -108,5 +108,6 @@ Server setup (W1) ─► AI service ingest ─► Real-time pipeline + email ─
 | Hardware delivery is late | Develop with any ESP32 on a desk. Install later. |
 | Not enough volunteers | Recruit friends and classmates early. Book sessions in W4. |
 | VLM accuracy < 85% | More LoRA data and augmentation. Fall back to a smaller or different candidate. Report vs R(2+1)D honestly. |
+| VLM does not fit in the 4 GB of the training machine | Use the 0.8B model, batch size 1, gradient checkpointing, smaller or fewer images. |
 | GPU driver / vLLM setup problems | Start in W1. Ask the server admin early, since the driver needs admin rights. |
 | พลกฤต overloaded (web + docs) | Others write their technical report sections. Review the load at the Tuesday meeting. |

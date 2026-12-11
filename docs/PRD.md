@@ -155,6 +155,8 @@ Times are measured from the end of the fall motion.
 
 ### 6.2 Server hardware (edge server)
 
+This server **runs** the trained models and the rest of the system. Models are trained mainly on a separate machine (6.3).
+
 | Part | Spec |
 |---|---|
 | CPU | Intel Core i5-9500, 3.00 GHz (turbo ~4.4 GHz), 6 cores / 6 threads, 9 MB L3, virtualization on |
@@ -166,10 +168,23 @@ Times are measured from the end of the fall motion.
 | OS | Ubuntu Server 26.04.1 LTS (64-bit) |
 
 **What this means for the design:**
-- **12 GB of VRAM limits the model size.** It fits a VLM of about 2 to 4B parameters at full precision, or about 7B when quantized (AWQ/GPTQ). LoRA fine-tuning of a 7B model needs QLoRA.
+- **12 GB of VRAM limits the model size.** It can serve a VLM of about 2 to 4B parameters at full precision, or about 7B when quantized (AWQ/GPTQ).
 - **vLLM runs in Docker with GPU access.** The server is shared: we use rootless Docker and host ports 8100–8199, and a server admin has to set up the GPU driver (`Design.md` §9).
 - **The CPU is the weak spot** (6 threads). Heatmap generation and the backend have to stay lightweight, or move to the GPU.
 - Turning on XMP in the BIOS would raise RAM bandwidth for free.
+
+### 6.3 Training machine (Acer Nitro AN515-47)
+
+| Part | Spec |
+|---|---|
+| CPU | AMD Ryzen 5 7535HS, 6 cores / 12 threads |
+| GPU | NVIDIA GeForce RTX 3050 **Laptop**, **4 GB** VRAM |
+| RAM | 16 GB DDR5-4800 |
+| OS | Windows 11 Home 64-bit |
+
+**What this means for the design:**
+- **4 GB of VRAM limits what can be fine-tuned.** A VLM of about 0.8B fits with LoRA, and about 2B may fit with QLoRA (estimates, not yet tested). Larger models can only be tried zero-shot or few-shot on the server.
+- **Trained weights move to the server.** The LoRA adapter or model weights are copied to `/data/models/`.
 
 ## 7. Test environment
 
@@ -208,7 +223,7 @@ Times are measured from the end of the fall motion.
 
 | # | Question | Owner |
 |---|---|---|
-| Q1 | Which VLM, within the 12 GB VRAM limit (see 6.2)? Open. Candidates are in `Design.md` §13. | พัลลภ |
+| Q1 | Which VLM, within the limits of 4 GB for training (6.3) and 12 GB for serving (6.2)? Open. Candidates are in `Design.md` §13. | พัลลภ |
 | Q2 | Should the 6-month recalibration period be configurable? | พลกฤต + พัลลภ |
 
 **Decided:** the gateway is a Raspberry Pi Zero 2 W. The stack is Next.js (web UI + API), Python (AI service), and PostgreSQL. See `Design.md`.

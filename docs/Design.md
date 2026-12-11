@@ -45,8 +45,8 @@ How the system is built. **What** it must do is in `PRD.md`. **Who** does each p
 | Gateway | **Raspberry Pi Zero 2 W**, Raspberry Pi OS Lite 64-bit, Python 3 (`pyserial`, `socket`) | See §8 |
 | AI service | **Python 3.11+**, NumPy/SciPy, Pillow/Matplotlib (heatmaps), SQLAlchemy + psycopg | asyncio UDP listener |
 | AI internal API | **FastAPI** | Internal only: health, model status, test inference. Not exposed to the internet. |
-| Model serving | **vLLM** (OpenAI-compatible server) | Serves LoRA adapters with `--enable-lora` |
-| Training | PyTorch, Hugging Face Transformers + **PEFT** (LoRA / QLoRA) | QLoRA if the model is ~7B |
+| Model serving | **vLLM** (OpenAI-compatible server) | Runs on the edge server. Serves LoRA adapters with `--enable-lora` |
+| Training | PyTorch, Hugging Face Transformers + **PEFT** (LoRA / QLoRA) | Runs on the **Acer Nitro** (RTX 3050 Laptop, 4 GB), not on the edge server (`PRD.md` §6.3) |
 | Database | **PostgreSQL 16+** | See §5 |
 | Web app | **Next.js** (App Router, Node runtime, self-hosted), **JavaScript** (no TypeScript) | UI + API route handlers. JSDoc + zod instead of types (see `CONVENTIONS.md`). |
 | ORM / migrations | **Prisma** | The single source of truth for the database schema. Python reads and writes the same tables. |
@@ -63,7 +63,7 @@ How the system is built. **What** it must do is in `PRD.md`. **Who** does each p
 |---|---|
 | ESP32 Tx/Rx firmware, Pi gateway, UDP sender | ศักดา |
 | ai-service: ingest, filter, DAPD, VLM, fall decision, alerts | พัลลภ |
-| vLLM setup, model training and evaluation | พัลลภ |
+| vLLM setup, model training (Acer Nitro) and evaluation | พัลลภ |
 | Next.js UI, API routes, auth | พลกฤต |
 | Prisma schema (DB) | พลกฤต writes it. พัลลภ reviews every change, because Python reads and writes the same tables. |
 | Docker Compose, Ubuntu server, Tailscale Funnel | พัลลภ |
@@ -192,7 +192,7 @@ All JSON. Errors come back as `{ "error": { "code": "...", "message": "..." } }`
 ├─ baselines/<bathroom_id>/<timestamp>.npy     written by Next.js upload, read by Python
 ├─ heatmaps/<yyyy-mm>/<fall_event_id>.png      written by Python, served by Next.js (auth checked)
 ├─ recordings/<session>/<volunteer>/*.bin      raw CSI for the dataset, never in the DB
-└─ models/                                     LoRA adapters
+└─ models/                                     LoRA adapters, copied from the training machine
 ```
 
 `/data` is a Docker volume shared by `web` and `ai-service`. `baselines.file_path` and `fall_events.heatmap_path` are stored relative to it with forward slashes (e.g. `heatmaps/2026-12/42.png`), so each container joins them with its own data folder. Heatmaps are **never** in `public/`. Each request checks that the user can see that bathroom.
@@ -265,22 +265,26 @@ Browser ─ HTTPS ─> https://aiotserver.tail8b4adf.ts.net:8443 ─ Tailscale F
 
 **Decided:** the whole Next.js app (UI + API + auth) belongs to พลกฤต (see `Contract.md`).
 
-## 13. VLM candidates (RTX 4070, 12 GB)
+## 13. VLM candidates (train on 4 GB, serve on 12 GB)
 
 > **Not decided yet.** This is an open question (§12 Q1). The table lists candidates to test, not a choice.
 
-| Model | Released | Size in memory (approx.) | Serve on vLLM | Fine-tune on 12 GB | Role |
+**Where each step runs:** models are fine-tuned mainly on the **Acer Nitro** (RTX 3050 Laptop, 4 GB, Windows 11). The LoRA adapter is then copied to `/data/models/` on the **edge server** (RTX 4070, 12 GB, Ubuntu), which serves it with vLLM and runs the real-time system.
+
+| Model | Released | Size in memory (approx.) | Serve on server (vLLM) | Fine-tune on Nitro (4 GB) | Role |
 |---|---|---|---|---|---|
-| **Qwen3.5-2B** | Mar 2026 | ~4–5 GB bf16 | bf16, fast | LoRA in bf16 ✅ | Fastest, fits easily, many experiments possible |
-| **Qwen3.5-4B** | Mar 2026 | ~8–9 GB bf16 | bf16 (tight) or FP8 | QLoRA (4-bit) ✅ | More capacity than 2B |
-| Qwen3-VL-4B-Instruct | Oct 2025 | ~8–9 GB bf16 | bf16 or FP8 | QLoRA ✅ | Older and more widely used, with many fine-tuning guides |
-| Qwen3-VL-8B-Instruct | Oct 2025 | ~16 GB bf16 → AWQ/FP8 ~6–9 GB | quantized only | QLoRA, tight ⚠️ | Upper bound. Only if the 4B models fall short. |
-| Gemma 4 E4B | Apr 2026 | ~8 GB (est.) | yes (vLLM day-0) | QLoRA (est.) | Optional second model family for comparison |
+| **Qwen3.5-0.8B** | Mar 2026 | ~2–4 GB bf16 (est.) | bf16, fast | LoRA in bf16 (~3 GB, est.) ✅ | Start here: the smallest, with room left on 4 GB |
+| **Qwen3.5-2B** | Mar 2026 | ~4–5 GB bf16 | bf16, fast | QLoRA (4-bit), tight ⚠️ not tested | Second step, if 0.8B falls short |
+| **Qwen3.5-4B** | Mar 2026 | ~8–9 GB bf16 | bf16 (tight) or FP8 | Does not fit ❌ | Zero-shot / few-shot on the server only |
+| Qwen3-VL-4B-Instruct | Oct 2025 | ~8–9 GB bf16 | bf16 or FP8 | Does not fit ❌ | Zero-shot / few-shot on the server only |
+| Qwen3-VL-8B-Instruct | Oct 2025 | ~16 GB bf16 → AWQ/FP8 ~6–9 GB | quantized only | Does not fit ❌ | Zero-shot / few-shot on the server only |
+| Gemma 4 E4B | Apr 2026 | ~8 GB (est.) | yes (vLLM day-0) | Does not fit ❌ (est.) | Optional comparison, zero-shot / few-shot only |
 
 **Notes:**
 - **DAPD heatmaps are not natural photos.** Expect zero-shot to be weak and LoRA to give most of the gain. That's fine, and it's a finding worth reporting.
 - **No prior work found** that uses a VLM on CSI heatmaps for fall detection. DapFall uses R(2+1)D (94.3% TPR, 6.25% FPR in its original environment), so the VLM approach is new. That's a strong point for the committee, but also a risk. Keep R(2+1)D running as the baseline.
-- **Fine-tune the language part only.** Freeze the vision encoder and train LoRA on the LLM layers to stay within 12 GB. Unsloth or PEFT + bitsandbytes for QLoRA.
+- **Fine-tune the language part only.** Freeze the vision encoder and train LoRA on the LLM layers to stay within 4 GB. Unsloth or PEFT + bitsandbytes for QLoRA.
+- **Saving memory on the Nitro:** batch size 1 with gradient accumulation and gradient checkpointing. If that is not enough, use smaller images or fewer frames.
 - **Ask for a short, fixed answer** (JSON `{"label","confidence"}`, `max_tokens` ≈ 20) to keep inference ≤ 2 s. Confidence can come from the token log-probabilities of `fall` / `normal` rather than from the model's own number.
-- **Versions:** Qwen3.5 needs transformers ≥ 5.2. Pin vLLM and transformers versions in the Dockerfile.
-- **Verify on the real GPU:** the memory numbers above are estimates. Run one serve test and one LoRA training test before committing.
+- **Versions:** Qwen3.5 needs transformers ≥ 5.2. Pin vLLM and transformers versions in the Dockerfile, and use the same transformers version on the training machine.
+- **Verify on the real GPUs:** the memory numbers above are estimates. Before committing to a model, run one LoRA training test on the Nitro, then serve that adapter on the server.

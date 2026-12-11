@@ -1,6 +1,6 @@
 # Design System
 
-Visual and component rules for the **FallWatch** Next.js web app. Theme: **"Midnight Sidebar"**: a dark navy
+Visual and component rules for the **FallSense** Next.js web app. Theme: **"Midnight Sidebar"**: a dark navy
 sidebar, light or dark content area, emerald brand color. All UI must use the tokens below. Never write a hex
 color in a component: it would not follow dark mode.
 
@@ -10,9 +10,9 @@ color in a component: it would not follow dark mode.
 
 | Item | Value |
 |---|---|
-| Product name | `FallWatch` |
+| Product name | `FallSense` |
 | Tagline | ระบบตรวจจับการล้มอัจฉริยะด้วยคลื่นไวไฟ |
-| Logo | Emerald rounded square with a white Wi-Fi icon (`lucide-react` `Wifi`), then "FallWatch" in `font-brand` |
+| Logo | Emerald rounded square with a white Wi-Fi icon (`lucide-react` `Wifi`), then "FallSense" in `font-brand` |
 | App icon | `web/app/icon.svg` |
 | Audience | Thai caregivers (ญาติ/ผู้ดูแล) and system admins (ผู้ดูแลระบบ) |
 | Tone | Clean, calm, trustworthy. Clear alert hierarchy when a fall happens. |
@@ -91,7 +91,7 @@ Font stack: `'IBM Plex Sans Thai', system-ui, sans-serif`. Logo and KPI numbers 
 
 | Role | Tailwind | Usage |
 |---|---|---|
-| Logo | `font-brand text-xl font-bold text-white` (sidebar), `text-3xl` (login) | "FallWatch" |
+| Logo | `font-brand text-xl font-bold text-white` (sidebar), `text-3xl` (login) | "FallSense" |
 | Page title | `text-2xl font-bold text-ink sm:text-3xl` | The page `<h1>` |
 | Card title | `text-base font-bold text-ink` | Card headers |
 | Modal title | `text-xl font-semibold text-ink` | Modal headers |
@@ -117,7 +117,7 @@ Font stack: `'IBM Plex Sans Thai', system-ui, sans-serif`. Logo and KPI numbers 
 
 ```
 ┌──────────────┬───────────────────────────────────────────────────────┐
-│ ▣ FallWatch  │  date · time                 ● เชื่อมต่อสด ☾ 🔔 ⚠    │
+│ ▣ FallSense  │  date · time                 ● เชื่อมต่อสด ☾ 🔔 ⚠    │
 │   Admin      │  สวัสดี, ชื่อ                                          │
 │              ├───────────────────────────────────────────────────────┤
 │ เมนูหลัก      │  Fall alert banner (only when a new fall arrives)    │

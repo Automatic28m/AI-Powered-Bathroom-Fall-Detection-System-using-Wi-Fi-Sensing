@@ -12,7 +12,7 @@ from pathlib import Path
 
 from csi_gateway.config import DEFAULT_CONFIG_PATH, GatewayConfig, load_config
 from csi_gateway.forwarder import Forwarder
-from csi_gateway.protocol import open_quiet
+from csi_gateway.protocol import open_quiet, parse_remote_command
 
 log = logging.getLogger(__name__)
 
@@ -133,6 +133,22 @@ def run_gateway(cfg: GatewayConfig) -> int:
             if data:
                 for line in fw.feed(data):
                     log.info("rx: %s", line)
+
+            while True:
+                try:
+                    cmd_pkt = sock.recv(256)
+                except OSError:
+                    break
+                cmd = parse_remote_command(cmd_pkt)
+                if cmd is None:
+                    continue
+                try:
+                    port.write(cmd)
+                    port.flush()
+                    log.info("Forwarded remote command to Rx: %s", cmd.decode("ascii").strip())
+                except OSError as exc:
+                    log.warning("Failed to write command to Rx (%s)", exc)
+                    break
 
             now = time.monotonic()
             if now >= next_report:

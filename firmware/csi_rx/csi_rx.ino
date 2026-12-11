@@ -52,9 +52,20 @@
 #define SSID_PREFIX         "CSI_TX_"
 #define WIFI_PASS           "12345678"
 #define SERIAL_BAUD         921600
+#define PING_PORT           4444
 #define HELLO_PORT          4445
 #define HELLO_EVERY_MS      2000
 #define INFO_EVERY_S        10
+#define FW_VERSION          3    // v3: manual scale (shift=3), channel_filter=0, PHY gain lock, UDP ping drain
+#define CSI_SHIFT           3
+#define CSI_CHANNEL_FILTER  false
+#define GAIN_CAL_SAMPLES    100  // ~1 s at 100 Hz to compute median AGC/FFT gain
+#define GAIN_HEADROOM_DB    2    // default AGC backoff (dB) to prevent int8 clipping on multipath peaks
+
+extern "C" {
+  void phy_force_rx_gain(int force_en, int force_value);
+  void phy_fft_scale_force(bool force_en, uint8_t force_value);
+}
 
 #define NO_CSI_RECONNECT_S  5    // connected but no CSI from the Tx for this long -> rejoin
 #define RECONNECT_RETRY_S   10   // still not connected after this long -> try again
@@ -76,6 +87,8 @@ typedef struct {
   int8_t   rssi;
   uint8_t  channel;
   uint8_t  flags;
+  uint8_t  agc_gain;
+  int8_t   fft_gain;
   uint16_t len;
   int8_t   buf[CSI_MAX_LEN];
 } csi_item_t;
@@ -89,9 +102,23 @@ typedef struct {
 
 static QueueHandle_t csi_q = NULL;
 static WiFiUDP       udp_hello;
+static WiFiUDP       udp_ping;
 static Preferences   prefs;
 static pairing_t     pair_cfg;
 static uint8_t       rx_mac[6];
+
+typedef struct {
+  uint8_t agc;
+  int8_t  fft;
+} gain_pair_t;
+
+static bool        gain_auto_lock = true;
+static bool        gain_locked    = false;
+static uint16_t    gain_cal_n     = 0;
+static uint8_t     gain_agc_lock  = 0;
+static int8_t      gain_fft_lock  = 0;
+static uint8_t     gain_headroom  = GAIN_HEADROOM_DB;
+static gain_pair_t gain_buf[GAIN_CAL_SAMPLES];
 
 // Shared with the callback, which runs in the Wi-Fi driver task
 static std::atomic<bool>     filter_ready{false};
@@ -115,9 +142,13 @@ static void csi_cb(void *ctx, wifi_csi_info_t *info) {
   csi_item_t it;
   it.rx_seq  = info->rx_seq;
   it.t_us    = micros();
-  it.rssi    = info->rx_ctrl.rssi;
-  it.channel = info->rx_ctrl.channel;
-  it.flags   = info->first_word_invalid ? FLAG_FIRST_WORD_INVALID : 0;
+  it.rssi     = info->rx_ctrl.rssi;
+  it.channel  = info->rx_ctrl.channel;
+  it.flags    = info->first_word_invalid ? FLAG_FIRST_WORD_INVALID : 0;
+  // ESP32-S3 IDF 5.5 wifi_pkt_rx_ctrl_t offsets: byte 22 = fft_gain (int8), byte 23 = agc_gain (uint8)
+  const uint8_t *ctrl_bytes = (const uint8_t *)&info->rx_ctrl;
+  it.fft_gain = (int8_t)ctrl_bytes[22];
+  it.agc_gain = ctrl_bytes[23];
   // 802.11 frame control byte 1, bit 3 = retry
   if (info->hdr && (info->hdr[1] & 0x08)) it.flags |= FLAG_RETRY;
   it.len = (info->len > CSI_MAX_LEN) ? CSI_MAX_LEN : info->len;
@@ -188,11 +219,60 @@ static void begin_join() {
 }
 
 static void print_info() {
-  Serial.printf("#INFO,fw=csi_rx,frame_ver=%d,rx_mac=%02x:%02x:%02x:%02x:%02x:%02x,"
-                "tx_ssid=%s,tx_bssid=%02x:%02x:%02x:%02x:%02x:%02x,ch=%d\n",
-                FRAME_VERSION, rx_mac[0], rx_mac[1], rx_mac[2], rx_mac[3], rx_mac[4], rx_mac[5],
+  Serial.printf("#INFO,fw=csi_rx,fw_ver=%d,frame_ver=%d,rx_mac=%02x:%02x:%02x:%02x:%02x:%02x,"
+                "tx_ssid=%s,tx_bssid=%02x:%02x:%02x:%02x:%02x:%02x,ch=%d,"
+                "shift=%d,ch_filt=%d,gain_lock=%d,agc=%u,fft=%d\n",
+                FW_VERSION, FRAME_VERSION,
+                rx_mac[0], rx_mac[1], rx_mac[2], rx_mac[3], rx_mac[4], rx_mac[5],
                 pair_cfg.ssid, pair_cfg.bssid[0], pair_cfg.bssid[1], pair_cfg.bssid[2],
-                pair_cfg.bssid[3], pair_cfg.bssid[4], pair_cfg.bssid[5], pair_cfg.channel);
+                pair_cfg.bssid[3], pair_cfg.bssid[4], pair_cfg.bssid[5], pair_cfg.channel,
+                CSI_SHIFT, CSI_CHANNEL_FILTER ? 1 : 0, gain_locked ? 1 : 0,
+                (unsigned)gain_agc_lock, (int)gain_fft_lock);
+}
+
+static void gain_unlock(const char *why, bool recal) {
+  phy_force_rx_gain(0, 0);
+  phy_fft_scale_force(false, 0);
+  gain_locked   = false;
+  gain_cal_n    = 0;
+  gain_agc_lock = 0;
+  gain_fft_lock = 0;
+  gain_auto_lock = recal;
+  Serial.printf("# gain: unlocked (%s)%s\n", why, recal ? ", calibrating" : " (auto mode)");
+}
+
+static void gain_feed_sample(uint8_t agc, int8_t fft) {
+  if (gain_locked || !gain_auto_lock) return;
+  if (gain_cal_n < GAIN_CAL_SAMPLES) {
+    gain_buf[gain_cal_n++] = {agc, fft};
+  }
+  if (gain_cal_n >= GAIN_CAL_SAMPLES) {
+    // Insertion sort by agc_gain (matches esp_csi_gain_ctrl median selection)
+    for (int i = 1; i < GAIN_CAL_SAMPLES; i++) {
+      gain_pair_t key = gain_buf[i];
+      int j = i - 1;
+      while (j >= 0 && gain_buf[j].agc > key.agc) {
+        gain_buf[j + 1] = gain_buf[j];
+        j--;
+      }
+      gain_buf[j + 1] = key;
+    }
+    gain_pair_t med = gain_buf[GAIN_CAL_SAMPLES / 2];
+    if (med.agc > 0) {
+      gain_agc_lock = (med.agc > gain_headroom) ? (med.agc - gain_headroom) : 1;
+      gain_fft_lock = med.fft;
+      phy_force_rx_gain(1, gain_agc_lock);
+      phy_fft_scale_force(true, (uint8_t)gain_fft_lock);
+      gain_locked = true;
+      Serial.printf("# gain: locked agc=%u (med=%u -%udB) fft=%d (min=%u max=%u)\n",
+                    gain_agc_lock, med.agc, (unsigned)gain_headroom, (int)gain_fft_lock,
+                    gain_buf[0].agc, gain_buf[GAIN_CAL_SAMPLES - 1].agc);
+      print_info();
+    } else {
+      gain_cal_n = 0;
+      Serial.println("# gain: invalid median agc=0, retrying");
+    }
+  }
 }
 
 // The transmitter can move channel (its SCAN command). When the saved channel
@@ -203,6 +283,7 @@ static bool sync_channel(uint8_t ch) {
   Serial.printf("# tx moved to ch %d (was %d), saved\n", ch, pair_cfg.channel);
   pair_cfg.channel = ch;
   save_pairing();
+  gain_unlock("channel changed", true);
   return true;
 }
 
@@ -218,15 +299,19 @@ static void on_connected() {
                 filter_bssid[3], filter_bssid[4], filter_bssid[5]);
 
   sync_channel((uint8_t)WiFi.channel());
+  gain_unlock("connected", true);
   print_info();
 
   udp_hello.stop();                        // fresh socket after a rejoin
   udp_hello.begin(HELLO_PORT);
+  udp_ping.stop();                         // drain ping packets so LwIP sends no ICMP Unreachable
+  udp_ping.begin(PING_PORT);
   t_hello_ms = millis() - HELLO_EVERY_MS;  // send HELLO on the next loop
 }
 
 static void start_reconnect(const char *why) {
   Serial.printf("# %s -> reconnecting\n", why);
+  gain_unlock("reconnect", true);          // unlock before scan/rejoin so sensitivity is full
   linked = false;
   WiFi.disconnect();
   delay(100);
@@ -249,6 +334,17 @@ static void poll_serial_commands() {
       Serial.flush();
       forget_pairing();
       ESP.restart();
+    } else if (strcmp(cmd_buf, "CAL_GAIN") == 0) {
+      gain_headroom = GAIN_HEADROOM_DB;
+      gain_unlock("cmd CAL_GAIN", true);
+    } else if (strncmp(cmd_buf, "CAL_GAIN ", 9) == 0) {
+      int db = atoi(cmd_buf + 9);
+      if (db < 0) db = 0;
+      if (db > 10) db = 10;
+      gain_headroom = (uint8_t)db;
+      gain_unlock("cmd CAL_GAIN", true);
+    } else if (strcmp(cmd_buf, "GAIN_AUTO") == 0) {
+      gain_unlock("cmd GAIN_AUTO", false);
     }
   }
 }
@@ -330,9 +426,9 @@ void setup() {
   cfg.htltf_en          = false;
   cfg.stbc_htltf2_en    = false;
   cfg.ltf_merge_en      = false;
-  cfg.channel_filter_en = true;
+  cfg.channel_filter_en = CSI_CHANNEL_FILTER;
   cfg.manu_scale        = true;
-  cfg.shift             = 3;
+  cfg.shift             = CSI_SHIFT;
   esp_wifi_set_csi_config(&cfg);
   esp_wifi_set_csi_rx_cb(&csi_cb, NULL);
   esp_wifi_set_csi(true);
@@ -355,9 +451,12 @@ void loop() {
     }
   }
 
+  while (udp_ping.parsePacket() > 0) udp_ping.flush();
+
   csi_item_t it;
   while (xQueueReceive(csi_q, &it, 0) == pdTRUE) {
     if (sync_channel(it.channel)) print_info();
+    gain_feed_sample(it.agc_gain, it.fft_gain);
     write_frame(it);
   }
 

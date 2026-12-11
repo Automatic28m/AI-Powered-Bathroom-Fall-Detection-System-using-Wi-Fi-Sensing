@@ -2,7 +2,7 @@
 import BathroomsManager from '@/components/bathrooms/BathroomsManager'
 import { requirePageRole } from '@/lib/session'
 
-export const metadata = { title: 'ข้อมูลห้องน้ำ — FallWatch.' }
+export const metadata = { title: 'ข้อมูลห้องน้ำ — FallSense' }
 
 export default async function BathroomsPage() {
   await requirePageRole('admin')

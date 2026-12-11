@@ -1,11 +1,14 @@
 'use client'
 
-// Short success / error message above a table, hidden after a few seconds
+// Success / error messages after an action. By default a toast that floats at the
+// bottom right and hides itself after a few seconds. `inline` keeps the old box
+// above the table, for errors that stay until the problem is fixed.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { AlertCircle, CheckCircle2, X } from 'lucide-react'
 
 /** @typedef {{ message: string, tone: 'ok' | 'error' } | null} NoticeState */
 
-/** @returns {[NoticeState, (message: string, tone?: 'ok' | 'error') => void]} */
+/** @returns {[NoticeState, (message: string, tone?: 'ok' | 'error') => void, () => void]} */
 export function useNotice() {
   const [notice, setNotice] = useState(/** @type {NoticeState} */ (null))
   /** @type {React.MutableRefObject<ReturnType<typeof setTimeout> | undefined>} */
@@ -21,23 +24,60 @@ export function useNotice() {
     },
     []
   )
-  return [notice, flash]
+  const close = useCallback(() => {
+    clearTimeout(timer.current)
+    setNotice(null)
+  }, [])
+  return [notice, flash, close]
 }
 
-/** @param {{ notice: NoticeState }} props */
-export default function Notice({ notice }) {
+/**
+ * @param {{ notice: NoticeState, inline?: boolean, onClose?: () => void }} props
+ */
+export default function Notice({ notice, inline = false, onClose }) {
   if (!notice) return null
+  const error = notice.tone === 'error'
+
+  if (inline) {
+    return (
+      <p
+        role={error ? 'alert' : 'status'}
+        className={`rounded-xl px-4 py-3 text-sm font-medium ${
+          error ? 'bg-danger/15 text-danger-strong' : 'bg-primary/15 text-primary-strong'
+        }`}
+      >
+        {notice.message}
+      </p>
+    )
+  }
+
+  const Icon = error ? AlertCircle : CheckCircle2
   return (
-    <p
-      role={notice.tone === 'error' ? 'alert' : 'status'}
-      className={`rounded-xl px-4 py-3 text-sm font-medium ${
-        notice.tone === 'error'
-          ? 'bg-danger/15 text-danger-strong'
-          : 'bg-primary/15 text-primary-strong'
-      }`}
+    <div
+      role={error ? 'alert' : 'status'}
+      // key: the slide-in plays again for each new message
+      key={notice.message}
+      className="fixed bottom-4 right-4 z-[70] flex w-[calc(100%-2rem)] max-w-sm animate-toast-in items-start gap-3 rounded-xl border border-line bg-surface p-4 shadow-lg sm:bottom-6 sm:right-6"
     >
-      {notice.message}
-    </p>
+      <span
+        className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${
+          error ? 'bg-danger/15 text-danger-strong' : 'bg-primary/15 text-primary-strong'
+        }`}
+      >
+        <Icon className="size-5" />
+      </span>
+      <p className="min-w-0 flex-1 pt-1 text-sm font-medium text-ink">{notice.message}</p>
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          className="-m-1 shrink-0 rounded-lg p-1 text-ink-subtle hover:bg-subtle hover:text-ink-muted"
+          aria-label="ปิดข้อความ"
+        >
+          <X className="size-4" />
+        </button>
+      )}
+    </div>
   )
 }
 

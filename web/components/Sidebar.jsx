@@ -92,7 +92,7 @@ export default function Sidebar({
               className="min-w-0 flex-1 no-underline"
             >
               <span className="block font-brand text-xl font-bold leading-tight text-white">
-                FallWatch
+                FallSense
               </span>
               <span className="block truncate text-xs text-nav-muted">
                 {role === 'admin' ? 'Admin Console' : 'ระบบตรวจจับการล้มด้วยคลื่นไวไฟ'}

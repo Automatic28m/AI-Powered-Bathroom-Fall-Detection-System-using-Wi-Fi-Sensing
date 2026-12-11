@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-The FallWatch. web app includes material from the third-party projects below.
+The FallSense web app includes material from the third-party projects below.
 
 ## Sedap Admin Dashboard Template
 

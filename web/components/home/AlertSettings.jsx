@@ -11,7 +11,7 @@ import { useMyHouse } from '@/lib/use-my-house'
 
 export default function AlertSettings() {
   const { data: me, setData, error } = useMyHouse()
-  const [notice, flash] = useNotice()
+  const [notice, flash, closeNotice] = useNotice()
   const [saving, setSaving] = useState(/** @type {Set<number>} */ (new Set()))
 
   /** @param {number} bathroomId @param {boolean} on */
@@ -59,7 +59,7 @@ export default function AlertSettings() {
         </p>
       </div>
 
-      <Notice notice={notice} />
+      <Notice notice={notice} onClose={closeNotice} />
       {error && (
         <p role="alert" className="rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger-strong">
           {error}
@@ -68,7 +68,19 @@ export default function AlertSettings() {
 
       <section className="sedap-card p-0">
         <ul className="divide-y divide-line">
-          {!me && !error && <li className="px-6 py-10 text-center text-ink-subtle">กำลังโหลด…</li>}
+          {!me &&
+            !error &&
+            [0, 1, 2].map((i) => (
+              <li
+                key={i}
+                aria-hidden="true"
+                className="flex animate-pulse items-center gap-4 px-6 py-5"
+              >
+                <div className="size-10 rounded-xl bg-subtle" />
+                <div className="h-3 w-1/3 rounded-full bg-subtle" />
+                <div className="ml-auto h-6 w-11 rounded-full bg-subtle" />
+              </li>
+            ))}
           {me && me.watches.length === 0 && (
             <li className="px-6 py-10 text-center text-ink-subtle">
               คุณยังไม่ได้ติดตามห้องน้ำใด กรุณาติดต่อผู้ดูแลระบบเพื่อจับคู่ห้องน้ำ

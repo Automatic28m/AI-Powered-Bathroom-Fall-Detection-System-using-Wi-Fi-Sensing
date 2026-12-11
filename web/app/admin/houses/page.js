@@ -2,7 +2,7 @@
 import HousesManager from '@/components/houses/HousesManager'
 import { requirePageRole } from '@/lib/session'
 
-export const metadata = { title: 'ข้อมูลบ้าน — FallWatch.' }
+export const metadata = { title: 'ข้อมูลบ้าน — FallSense' }
 
 export default async function HousesPage() {
   await requirePageRole('admin')

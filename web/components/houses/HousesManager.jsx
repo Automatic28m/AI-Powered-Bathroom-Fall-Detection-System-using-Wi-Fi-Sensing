@@ -23,7 +23,7 @@ export default function HousesManager() {
     { page, pageSize: PAGE_SIZE, q: search },
     'โหลดรายการบ้านไม่สำเร็จ'
   )
-  const [notice, flash] = useNotice()
+  const [notice, flash, closeNotice] = useNotice()
   /** @type {[{ mode: 'create' } | { mode: 'edit', house: HouseItem } | null, Function]} */
   const [form, setForm] = useState(null)
   const [detailId, setDetailId] = useState(/** @type {number | null} */ (null))
@@ -44,7 +44,7 @@ export default function HousesManager() {
         </button>
       </div>
 
-      <Notice notice={notice} />
+      <Notice notice={notice} onClose={closeNotice} />
 
       <div className="sedap-card p-0">
         <div className="border-b border-line p-4 sm:p-6">

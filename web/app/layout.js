@@ -19,7 +19,7 @@ const grotesk = Space_Grotesk({
 
 /** @type {import('next').Metadata} */
 export const metadata = {
-  title: 'FallWatch. — ระบบตรวจจับการล้มอัจฉริยะด้วยคลื่นไวไฟ',
+  title: 'FallSense — ระบบตรวจจับการล้มอัจฉริยะด้วยคลื่นไวไฟ',
   description: 'Real-time bathroom fall detection using Wi-Fi CSI and VLM',
 }
 

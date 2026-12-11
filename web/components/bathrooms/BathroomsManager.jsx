@@ -7,7 +7,7 @@ import Notice, { useNotice } from '@/components/Notice'
 import Pagination from '@/components/Pagination'
 import TableStates, { TD, TH } from '@/components/TableStates'
 import { useHouseOptions } from '@/components/houses/useHouseOptions'
-import { formatDate } from '@/lib/format'
+import { formatDate, formatDateTime } from '@/lib/format'
 import { useDebouncedSearch, useList } from '@/lib/use-list'
 import BathroomFormModal from './BathroomFormModal'
 import CalibrationBadge from './CalibrationBadge'
@@ -26,7 +26,7 @@ export default function BathroomsManager() {
     'โหลดรายการห้องน้ำไม่สำเร็จ'
   )
   const { houses, error: housesError } = useHouseOptions()
-  const [notice, flash] = useNotice()
+  const [notice, flash, closeNotice] = useNotice()
   /** @type {[{ mode: 'create' } | { mode: 'edit', bathroom: BathroomItem } | null, Function]} */
   const [form, setForm] = useState(null)
   const months = /** @type {any} */ (data).recalibrationMonths ?? 6
@@ -51,8 +51,8 @@ export default function BathroomsManager() {
         </button>
       </div>
 
-      <Notice notice={notice} />
-      {housesError && <Notice notice={{ message: housesError, tone: 'error' }} />}
+      <Notice notice={notice} onClose={closeNotice} />
+      {housesError && <Notice inline notice={{ message: housesError, tone: 'error' }} />}
 
       <div className="sedap-card p-0">
         <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center sm:p-6">
@@ -119,7 +119,7 @@ export default function BathroomsManager() {
                     <CalibrationBadge calibration={b.calibration} showDue />
                   </td>
                   <td className={`${TD} text-center text-ink`}>{b.watcherCount}</td>
-                  <td className={`${TD} text-ink-subtle`}>{formatDate(b.createdAt)}</td>
+                  <td className={`${TD} text-ink-subtle`}>{formatDateTime(b.createdAt)}</td>
                   <td className={`${TD} text-right`}>
                     <button
                       type="button"

@@ -4,6 +4,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Plus, Search, Trash2 } from 'lucide-react'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import Notice, { useNotice } from '@/components/Notice'
+import { SkeletonRows } from '@/components/TableStates'
 import { formatDate } from '@/lib/format'
 import AccountFormModal from './AccountFormModal'
 
@@ -36,8 +38,7 @@ export default function AccountsManager({ currentUserId }) {
   const [actionBusy, setActionBusy] = useState(false)
   const [actionError, setActionError] = useState('')
   const [toggling, setToggling] = useState(/** @type {number | null} */ (null))
-  /** @type {[{ message: string, tone: 'ok' | 'error' } | null, Function]} */
-  const [notice, setNotice] = useState(null)
+  const [notice, flash, closeNotice] = useNotice()
 
   // Wait for typing to pause before searching
   useEffect(() => {
@@ -50,9 +51,6 @@ export default function AccountsManager({ currentUserId }) {
 
   // Only the newest request may update the table, so a slow older search can't overwrite it
   const requestId = useRef(0)
-  /** @type {React.MutableRefObject<ReturnType<typeof setTimeout> | undefined>} */
-  const noticeTimer = useRef(undefined)
-  useEffect(() => () => clearTimeout(noticeTimer.current), [])
 
   const load = useCallback(async () => {
     const id = ++requestId.current
@@ -77,13 +75,6 @@ export default function AccountsManager({ currentUserId }) {
   useEffect(() => {
     load()
   }, [load])
-
-  /** @param {string} message @param {'ok' | 'error'} [tone] */
-  function flash(message, tone = 'ok') {
-    clearTimeout(noticeTimer.current)
-    setNotice({ message, tone })
-    noticeTimer.current = setTimeout(() => setNotice(null), tone === 'error' ? 5000 : 3000)
-  }
 
   /**
    * @param {AccountItem} account
@@ -172,18 +163,7 @@ export default function AccountsManager({ currentUserId }) {
         </div>
       </div>
 
-      {notice && (
-        <p
-          role={notice.tone === 'error' ? 'alert' : 'status'}
-          className={`rounded-xl px-4 py-3 text-sm font-medium ${
-            notice.tone === 'error'
-              ? 'bg-danger/15 text-danger-strong'
-              : 'bg-primary/15 text-primary-strong'
-          }`}
-        >
-          {notice.message}
-        </p>
-      )}
+      <Notice notice={notice} onClose={closeNotice} />
 
       <div className="sedap-card p-0">
         {/* Filters */}
@@ -230,13 +210,7 @@ export default function AccountsManager({ currentUserId }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {loading && data.items.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="px-6 py-10 text-center text-ink-subtle">
-                    กำลังโหลด…
-                  </td>
-                </tr>
-              )}
+              {loading && data.items.length === 0 && !loadError && <SkeletonRows colSpan={8} />}
               {loadError && (
                 <tr>
                   <td colSpan={8} className="px-6 py-10 text-center text-danger-strong">

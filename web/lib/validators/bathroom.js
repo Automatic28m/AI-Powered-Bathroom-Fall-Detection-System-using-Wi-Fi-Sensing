@@ -1,6 +1,6 @@
 // zod schemas for /api/bathrooms (WA-9 to WA-12)
 import { z } from 'zod'
-import { hasAnyField, idSchema, searchSchema } from './common'
+import { hasAnyField, idSchema, searchSchema, textSchema } from './common'
 
 // Rx MAC is stored lowercase with colons (CONVENTIONS.md), e.g. a4:cf:12:3b:9e:01.
 // Accepts "A4-CF-12-3B-9E-01", "a4cf.123b.9e01" or "A4CF123B9E01" too.
@@ -15,7 +15,7 @@ export const macSchema = z
   .pipe(z.string().regex(/^[0-9a-f]{12}$/, 'Rx MAC ไม่ถูกต้อง (เช่น a4:cf:12:3b:9e:01)'))
   .transform((hex) => /** @type {string[]} */ (hex.match(/../g)).join(':'))
 
-const nameSchema = z.string().trim().min(1, 'กรุณากรอกชื่อห้องน้ำ').max(120)
+const nameSchema = textSchema('กรุณากรอกชื่อห้องน้ำ', 120)
 
 // When the baseline was recorded. Defaults to now; can't be in the future.
 export const recordedAtSchema = z.coerce

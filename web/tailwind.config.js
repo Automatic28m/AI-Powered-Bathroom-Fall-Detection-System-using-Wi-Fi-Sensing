@@ -40,6 +40,17 @@ module.exports = {
       boxShadow: {
         card: '0 1px 2px 0 rgb(15 27 43 / 0.06)',
       },
+      keyframes: {
+        'toast-in': {
+          from: { opacity: '0', transform: 'translateY(0.75rem)' },
+          to: { opacity: '1', transform: 'translateY(0)' },
+        },
+        'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },
+      },
+      animation: {
+        'toast-in': 'toast-in 200ms ease-out',
+        'fade-in': 'fade-in 150ms ease-out',
+      },
     },
   },
   plugins: [],

@@ -2,7 +2,7 @@
 import UserHome from '@/components/home/UserHome'
 import { requirePageRole } from '@/lib/session'
 
-export const metadata = { title: 'บ้านของฉัน — FallWatch.' }
+export const metadata = { title: 'บ้านของฉัน — FallSense' }
 
 export default async function UserHomePage() {
   await requirePageRole('user')

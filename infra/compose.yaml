@@ -1,4 +1,4 @@
-# FallWatch on the shared edge server (rootless Docker, host ports 8100-8199). See docs/Design.md §9.
+# FallSense on the shared edge server (rootless Docker, host ports 8100-8199). See docs/Design.md §9.
 # Run from this folder; values come from ./.env (copy .env.example).
 # The `cpus` limits only work with the systemd cgroup driver. The server currently runs Docker with
 # native.cgroupdriver=cgroupfs (~/.config/docker/daemon.json), where they have no effect.

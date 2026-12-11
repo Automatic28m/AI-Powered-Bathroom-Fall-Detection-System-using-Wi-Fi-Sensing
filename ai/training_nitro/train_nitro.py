@@ -66,7 +66,8 @@ CFG = {
     "weight_decay": 1e-4,
     "fall_copies": 2,  # fall windows are used twice (second copy augmented)
     "image_size": 112,
-    "num_workers": 2,  # Windows: 0 if DataLoader workers cause problems
+    # Windows cannot send the dataset class to worker processes
+    "num_workers": 2 if sys.platform.startswith("linux") else 0,
     "mixed_precision": True,  # fp16 on CUDA, saves VRAM
 }
 COLOR_MAX = 0.266  # DAPD peak for a constant signal, fixed colour scale

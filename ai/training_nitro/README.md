@@ -14,14 +14,21 @@ Trains R(2+1)D-18 on DAPD images built from Wi-Fi CSI recordings. The original d
 
 Useful options: `--seeds 42 43 44`, `--holdout p03` (keep one person out), `--run-id RUN-004 --dataset-id DS-004 --env-id ENV-04`.
 
-Window variants. Only the fall training windows differ; normal takes, validation, test and control are identical,
-so the results compare directly with variant A.
+Window variants. Only the training windows differ; validation, test and control are identical,
+so the results compare directly with variant A. B and C change the fall takes, D changes the normal takes.
 
 | Variant | Fall window starts (s) | Fall augmentation | Samples per fall take | Command |
 |---|---|---|---|---|
 | A (default) | 1.5, 2.0, 2.5 | one random shift/flip copy | 6 | `python train_nitro.py --seeds 42 43 44` |
 | B | 1.75, 2.0, 2.25 | every window flipped | 6 | `python train_b.py` |
 | C | 1.5, 1.75, 2.0, 2.25, 2.5 | every window flipped | 10 | `python train_c.py` |
+| D | as A | as A | 6 | `python train_d.py` |
+
+Normal takes: A, B and C use the windows at 1.5, 2.0 and 2.5 s. D cuts the whole clip (1.0, 2.0 ... 7.0 s)
+and draws 3 of those 7 windows for each take every epoch, so an epoch is as large as in A.
+
+Every run also writes `long_normal.json`: how many windows over the whole length of the held-back normal
+clips raise an alarm.
 
 Each variant has its own cache folder and run folders (`..._seed42_B`), so nothing is overwritten.
 

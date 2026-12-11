@@ -4,6 +4,7 @@ One file, one command:   python train_nitro.py
 Several seeds:           python train_nitro.py --seeds 42 43 44
 One person held out:     python train_nitro.py --holdout p03
 For the log:             python train_nitro.py --run-id RUN-004 --dataset-id DS-004 --env-id ENV-04
+Window variants:         python train_nitro.py --variant B   (or: python train_b.py / train_c.py)
 Quick check of the setup: python train_nitro.py --smoke
 
 Steps: read every take of the original datasets (v1 and v2) -> filter and subtract the
@@ -55,6 +56,16 @@ WINDOW = 300
 MONITOR_HOP = 100  # free_move clips: one window per second
 SPLIT = (0.70, 0.15, 0.15)
 
+# How fall takes are cut and augmented. Normal takes, validation, test and control are the same
+# in every variant, so the results can be compared.
+#   fall_starts_s: training window starts of a fall take, seconds from the clip start
+#   flip_all:      True = every fall window plus its flipped copy; False = one random copy
+VARIANTS = {
+    "A": {"fall_starts_s": ACTION_STARTS_S, "flip_all": False},
+    "B": {"fall_starts_s": [1.75, 2.0, 2.25], "flip_all": True},
+    "C": {"fall_starts_s": [1.5, 1.75, 2.0, 2.25, 2.5], "flip_all": True},
+}
+
 CFG = {
     "batch_size": 8,  # out of memory on 4 GB? use 4 and accum_steps 2
     "accum_steps": 1,
@@ -66,7 +77,8 @@ CFG = {
     "weight_decay": 1e-4,
     "fall_copies": 2,  # fall windows are used twice (second copy augmented)
     "image_size": 112,
-    "num_workers": 2,  # Windows: 0 if DataLoader workers cause problems
+    # Windows cannot send the dataset class to worker processes
+    "num_workers": 2 if sys.platform.startswith("linux") else 0,
     "mixed_precision": True,  # fp16 on CUDA, saves VRAM
 }
 COLOR_MAX = 0.266  # DAPD peak for a constant signal, fixed colour scale
@@ -80,6 +92,7 @@ def parse_args():
     ap.add_argument("--holdout", default=None, help="person kept out of training, e.g. p03")
     ap.add_argument("--rebuild", action="store_true", help="rebuild the DAPD cache")
     ap.add_argument("--smoke", action="store_true", help="tiny run to test the setup")
+    ap.add_argument("--variant", choices=sorted(VARIANTS), default="A", help="fall window setup")
     ap.add_argument(
         "--run-id",
         default=None,
@@ -169,7 +182,7 @@ def assign_split(takes):
 # ======================================================================================
 # 4. Windows and DAPD images (cached)
 # ======================================================================================
-def build_windows(takes, monitors, smoke):
+def build_windows(takes, monitors, smoke, variant):
     import numpy as np
     import pandas as pd
 
@@ -206,7 +219,10 @@ def build_windows(takes, monitors, smoke):
             skipped.append((r["take_id"], str(e)))
             continue
         if kind == "action":
-            starts = [CONTROL_START_S] + ACTION_STARTS_S
+            fall = r["label"] == "fall"
+            starts = [CONTROL_START_S] + (
+                VARIANTS[variant]["fall_starts_s"] if fall else ACTION_STARTS_S
+            )
             split = r["split"]
         else:
             starts = [s / 100 for s in range(0, len(sig) - WINDOW + 1, MONITOR_HOP)]
@@ -242,7 +258,8 @@ def load_or_build(args):
     import numpy as np
     import pandas as pd
 
-    cache = Path(WORK_DIR) / "cache" / ("smoke" if args.smoke else "full")
+    name = "smoke" if args.smoke else "full"
+    cache = Path(WORK_DIR) / "cache" / (name if args.variant == "A" else f"{name}_{args.variant}")
     if not args.rebuild and (cache / "dapd.npz").is_file():
         print("using cached DAPD images:", cache)
         return np.load(cache / "dapd.npz")["images"], pd.read_csv(cache / "samples.csv")
@@ -251,7 +268,7 @@ def load_or_build(args):
     print(
         f"takes: {len(takes)} action, {len(monitors)} free_move; building DAPD images (a few minutes)"
     )
-    images, samples, skipped = build_windows(takes, monitors, args.smoke)
+    images, samples, skipped = build_windows(takes, monitors, args.smoke, args.variant)
     cache.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(cache / "dapd.npz", images=images)
     samples.to_csv(cache / "samples.csv", index=False)
@@ -283,6 +300,7 @@ def run_training(images, samples, seed, holdout, args, run_dir):
     )
     amp_on = CFG["mixed_precision"] and device == "cuda"
     cfg = dict(CFG)
+    flip_all = VARIANTS[args.variant]["flip_all"]
     if args.smoke:
         cfg.update(max_epochs=2, unfreeze_epoch=2, num_workers=0)
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -307,6 +325,8 @@ def run_training(images, samples, seed, holdout, args, run_dir):
         return (rgb.permute(1, 0, 2, 3) - mean) / std
 
     def augment(density):
+        if flip_all:  # reverse the subcarrier order of all 8 frames
+            return density[:, ::-1].copy()
         shift, flip = random.choice([(True, False), (False, True), (True, True)])
         if shift:
             order = np.clip(np.arange(len(density)) + random.choice([-1, 1]), 0, len(density) - 1)
@@ -473,6 +493,8 @@ def run_training(images, samples, seed, holdout, args, run_dir):
     info = {
         "seed": seed,
         "holdout": holdout,
+        "variant": args.variant,
+        "fall_starts_s": VARIANTS[args.variant]["fall_starts_s"],
         "config": cfg,
         "normalize_amplitude": NORMALIZE_AMPLITUDE,
         "device": device,
@@ -690,7 +712,12 @@ def evaluate(preds, run_dir, run_id, info, parts, hist, samples, args):
             "Best epoch": info["best_epoch"],
             "Patience": cfg["patience"],
             "Fall copies": cfg["fall_copies"],
-            "Augmentation": "frame shift, vertical flip (falls)",
+            "Augmentation": f"variant {args.variant}: fall windows at {info['fall_starts_s']} s, "
+            + (
+                "each also flipped"
+                if VARIANTS[args.variant]["flip_all"]
+                else "random shift/flip copy"
+            ),
             "Seed": info["seed"],
             "Train time (min)": info["train_minutes"],
             "Peak VRAM (GB)": info["peak_vram_gb"] or "",
@@ -795,6 +822,8 @@ def main():
     tag = "smoke" if args.smoke else "runs"
     for seed in args.seeds:
         name = f"r2plus1d_{'holdout_' + args.holdout if args.holdout else 'time_block'}_seed{seed}"
+        if args.variant != "A":
+            name = f"{name}_{args.variant}"
         run_id = (
             (args.run_id + (f"-s{seed}" if len(args.seeds) > 1 else "")) if args.run_id else name
         )

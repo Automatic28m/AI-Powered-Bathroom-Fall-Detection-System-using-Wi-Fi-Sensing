@@ -14,6 +14,17 @@ Trains R(2+1)D-18 on DAPD images built from Wi-Fi CSI recordings. The original d
 
 Useful options: `--seeds 42 43 44`, `--holdout p03` (keep one person out), `--run-id RUN-004 --dataset-id DS-004 --env-id ENV-04`.
 
+Window variants. Only the fall training windows differ; normal takes, validation, test and control are identical,
+so the results compare directly with variant A.
+
+| Variant | Fall window starts (s) | Fall augmentation | Samples per fall take | Command |
+|---|---|---|---|---|
+| A (default) | 1.5, 2.0, 2.5 | one random shift/flip copy | 6 | `python train_nitro.py --seeds 42 43 44` |
+| B | 1.75, 2.0, 2.25 | every window flipped | 6 | `python train_b.py` |
+| C | 1.5, 1.75, 2.0, 2.25, 2.5 | every window flipped | 10 | `python train_c.py` |
+
+Each variant has its own cache folder and run folders (`..._seed42_B`), so nothing is overwritten.
+
 After each run the folder `WORK_DIR\runs\<run name>` holds `best.pt`, `metrics.json`, `predictions.csv` and
 `log_*.csv` files whose columns match the tabs of the shared Google Sheet. Send those files back to log the run.
 

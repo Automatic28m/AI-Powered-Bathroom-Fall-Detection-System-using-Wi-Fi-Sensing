@@ -2,7 +2,7 @@
 import WatchersManager from '@/components/watchers/WatchersManager'
 import { requirePageRole } from '@/lib/session'
 
-export const metadata = { title: 'ผู้ติดตามห้องน้ำ — FallWatch.' }
+export const metadata = { title: 'ผู้ติดตามห้องน้ำ — FallSense' }
 
 export default async function WatchersPage() {
   await requirePageRole('admin')

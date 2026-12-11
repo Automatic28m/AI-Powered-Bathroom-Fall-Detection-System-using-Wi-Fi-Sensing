@@ -1,11 +1,12 @@
 'use client'
 
 // Top bar ("Midnight Sidebar" theme): greeting with the Bangkok date and time, live
-// connection status, light/dark toggle, new-fall bell and recalibration alert.
+// connection status, alarm sound on/off, desktop notifications, light/dark toggle,
+// new-fall bell and recalibration alert.
 // Logout lives at the bottom of the Sidebar.
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, Bell, Menu } from 'lucide-react'
+import { AlertTriangle, Bell, BellRing, Menu, Volume2, VolumeX } from 'lucide-react'
 import { useFallAlerts } from '@/components/falls/FallAlertsProvider'
 import ThemeToggle from '@/components/ThemeToggle'
 import { apiRequest } from '@/lib/client-api'
@@ -21,7 +22,7 @@ const ICON_BTN =
  * }} props
  */
 export default function Topbar({ role, userName = 'ผู้ใช้งาน', onMenuOpen }) {
-  const { alerts, live } = useFallAlerts()
+  const { alerts, live, soundOn, toggleSound, notifyPermission, requestNotify } = useFallAlerts()
   const dueCount = useDueCalibrationCount(role === 'admin')
   const now = useNow()
 
@@ -50,6 +51,33 @@ export default function Topbar({ role, userName = 'ผู้ใช้งาน',
       {/* Right actions */}
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
         <LiveStatus live={live} />
+
+        {/* Desktop notifications: the browser asks once, so only show while undecided */}
+        {notifyPermission === 'default' && (
+          <button
+            type="button"
+            onClick={requestNotify}
+            className={`${ICON_BTN} hidden text-info sm:flex`}
+            aria-label="เปิดการแจ้งเตือนบนหน้าจอคอมพิวเตอร์"
+            title="เปิดการแจ้งเตือนบนหน้าจอ (เห็นได้แม้อยู่แท็บอื่น)"
+          >
+            <BellRing className="size-5" />
+            <span className="absolute -right-1 -top-1 size-2.5 rounded-full border-2 border-page bg-info" />
+          </button>
+        )}
+
+        {/* Alarm sound on a new fall */}
+        <button
+          type="button"
+          onClick={toggleSound}
+          className={`${ICON_BTN} ${soundOn ? 'text-ink' : 'text-ink-subtle'}`}
+          aria-pressed={soundOn}
+          aria-label={soundOn ? 'ปิดเสียงเตือนการล้ม' : 'เปิดเสียงเตือนการล้ม'}
+          title={soundOn ? 'เสียงเตือนเปิดอยู่ (คลิกเพื่อปิด)' : 'เสียงเตือนปิดอยู่ (คลิกเพื่อเปิด)'}
+        >
+          {soundOn ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
+        </button>
+
         <ThemeToggle />
 
         {/* New falls since this page opened (SSE) → fall history */}

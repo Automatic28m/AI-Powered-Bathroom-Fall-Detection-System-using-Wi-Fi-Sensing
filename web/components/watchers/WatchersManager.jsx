@@ -35,7 +35,7 @@ export default function WatchersManager() {
     'โหลดรายการผู้ติดตามไม่สำเร็จ'
   )
   const { houses } = useHouseOptions()
-  const [notice, flash] = useNotice()
+  const [notice, flash, closeNotice] = useNotice()
   /** @type {[{ account: WatcherItem | null } | null, Function]} */
   const [form, setForm] = useState(null)
   /** @type {[{ account: WatcherItem, bathroom: { id: number, name: string } } | null, Function]} */
@@ -86,7 +86,7 @@ export default function WatchersManager() {
         </button>
       </div>
 
-      <Notice notice={notice} />
+      <Notice notice={notice} onClose={closeNotice} />
 
       <div className="sedap-card p-0">
         <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center sm:p-6">

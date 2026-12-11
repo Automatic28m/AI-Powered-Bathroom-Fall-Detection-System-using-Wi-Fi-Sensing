@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { AlertTriangle, ArrowRight, Building2, CalendarDays, Home, ShowerHead } from 'lucide-react'
 import { useFallAlerts, useOnFall } from '@/components/falls/FallAlertsProvider'
+import BathroomStatusGrid from '@/components/falls/BathroomStatusGrid'
 import { CalibrationDonut, FallsPerDayChart } from '@/components/falls/FallCharts'
 import FallTable from '@/components/falls/FallTable'
 import Pagination from '@/components/Pagination'
@@ -21,6 +22,7 @@ const PERIODS = [7, 14, 30]
  * @property {{ day: string, count: number }[]} series
  * @property {{ today: number, period: number, houses: number, bathrooms: number }} totals
  * @property {{ ok: number, due: number, never: number }} calibration
+ * @property {import('@/components/falls/BathroomStatusGrid').BathroomStatus[]} bathrooms
  */
 
 /** @param {{ userName: string }} props */
@@ -161,6 +163,8 @@ export default function FallDashboard({ userName }) {
           )}
         </section>
       </div>
+
+      <BathroomStatusGrid bathrooms={stats?.bathrooms} days={days} />
 
       {/* Latest falls */}
       <section className="sedap-card p-0">

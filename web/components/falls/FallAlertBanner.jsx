@@ -24,7 +24,7 @@ export default function FallAlertBanner() {
           key={a.id}
           className="flex items-start gap-3 rounded-xl border border-danger/30 bg-danger/10 p-4 shadow-card"
         >
-          <AlertTriangle className="mt-0.5 size-5 shrink-0 text-danger-strong" />
+          <AlertTriangle className="mt-0.5 size-5 shrink-0 animate-pulse text-danger-strong" />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-danger-strong">
               พบการล้ม — {a.bathroom.name}, {a.bathroom.house.name}

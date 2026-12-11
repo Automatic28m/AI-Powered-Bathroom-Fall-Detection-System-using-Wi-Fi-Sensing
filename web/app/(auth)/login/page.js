@@ -6,7 +6,7 @@ import ThemeToggle from '@/components/ThemeToggle'
 import { getCurrentUser, HOME_BY_ROLE } from '@/lib/session'
 import LoginForm from './LoginForm'
 
-export const metadata = { title: 'เข้าสู่ระบบ — FallWatch.' }
+export const metadata = { title: 'เข้าสู่ระบบ — FallSense' }
 
 export default async function LoginPage() {
   // Already logged in: go straight to the right dashboard
@@ -34,7 +34,7 @@ export default async function LoginPage() {
           </span>
           <div>
             <span className="block font-brand text-3xl font-bold leading-none tracking-tight">
-              FallWatch
+              FallSense
             </span>
             <span className="mt-1 block text-sm text-nav-muted">
               ระบบตรวจจับการล้มอัจฉริยะด้วยคลื่นไวไฟ
@@ -78,7 +78,7 @@ export default async function LoginPage() {
               <Wifi className="size-6" />
             </span>
             <span className="mt-3 font-brand text-3xl font-bold tracking-tight text-ink">
-              FallWatch
+              FallSense
             </span>
             <p className="mt-1 text-xs text-ink-subtle">ระบบตรวจจับการล้มอัจฉริยะด้วยคลื่นไวไฟ</p>
           </div>

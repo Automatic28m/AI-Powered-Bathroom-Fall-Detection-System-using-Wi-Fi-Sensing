@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import { Download, ExternalLink, ImageOff, Maximize2, Minus, Plus, X } from 'lucide-react'
 import Modal from '@/components/Modal'
+import Portal from '@/components/Portal'
 import { formatConfidence, heatmapUrl } from '@/lib/fall-display'
 import { formatDateTime } from '@/lib/format'
 
@@ -157,60 +158,62 @@ function FullscreenImage({ src, alt, onClose }) {
 
   const scale = ZOOMS[zoom]
   return (
-    <div
-      className="fixed inset-0 z-[80] flex animate-fade-in flex-col bg-black/90"
-      role="dialog"
-      aria-modal="true"
-      aria-label="ภาพ Heatmap เต็มจอ"
-    >
-      <div className="flex items-center justify-end gap-2 p-3 text-white">
-        <button
-          type="button"
-          onClick={() => setZoom((z) => Math.max(z - 1, 0))}
-          disabled={zoom === 0}
-          className="rounded-lg p-2 hover:bg-white/10 disabled:opacity-40"
-          aria-label="ซูมออก"
-        >
-          <Minus className="size-5" />
-        </button>
-        <span className="w-12 text-center text-sm tabular-nums">{Math.round(scale * 100)}%</span>
-        <button
-          type="button"
-          onClick={() => setZoom((z) => Math.min(z + 1, ZOOMS.length - 1))}
-          disabled={zoom === ZOOMS.length - 1}
-          className="rounded-lg p-2 hover:bg-white/10 disabled:opacity-40"
-          aria-label="ซูมเข้า"
-        >
-          <Plus className="size-5" />
-        </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="ml-2 rounded-lg p-2 hover:bg-white/10"
-          aria-label="ปิดภาพเต็มจอ"
-        >
-          <X className="size-6" />
-        </button>
-      </div>
+    <Portal>
       <div
-        className="flex-1 overflow-auto"
-        onClick={(e) => e.target === e.currentTarget && onClose()}
+        className="fixed inset-0 z-[80] flex animate-fade-in flex-col bg-black/90"
+        role="dialog"
+        aria-modal="true"
+        aria-label="ภาพ Heatmap เต็มจอ"
       >
-        <div className="flex min-h-full min-w-full items-center justify-center p-4">
-          {/* eslint-disable-next-line @next/next/no-img-element -- private image from an auth-checked API */}
-          <img
-            src={src}
-            alt={alt}
-            onClick={() => setZoom((z) => (z + 1) % ZOOMS.length)}
-            className="max-w-none cursor-zoom-in select-none"
-            style={{
-              height: `calc((100vh - 6rem) * ${scale})`,
-              cursor: zoom === ZOOMS.length - 1 ? 'zoom-out' : 'zoom-in',
-            }}
-            draggable={false}
-          />
+        <div className="flex items-center justify-end gap-2 p-3 text-white">
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.max(z - 1, 0))}
+            disabled={zoom === 0}
+            className="rounded-lg p-2 hover:bg-white/10 disabled:opacity-40"
+            aria-label="ซูมออก"
+          >
+            <Minus className="size-5" />
+          </button>
+          <span className="w-12 text-center text-sm tabular-nums">{Math.round(scale * 100)}%</span>
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.min(z + 1, ZOOMS.length - 1))}
+            disabled={zoom === ZOOMS.length - 1}
+            className="rounded-lg p-2 hover:bg-white/10 disabled:opacity-40"
+            aria-label="ซูมเข้า"
+          >
+            <Plus className="size-5" />
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="ml-2 rounded-lg p-2 hover:bg-white/10"
+            aria-label="ปิดภาพเต็มจอ"
+          >
+            <X className="size-6" />
+          </button>
+        </div>
+        <div
+          className="flex-1 overflow-auto"
+          onClick={(e) => e.target === e.currentTarget && onClose()}
+        >
+          <div className="flex min-h-full min-w-full items-center justify-center p-4">
+            {/* eslint-disable-next-line @next/next/no-img-element -- private image from an auth-checked API */}
+            <img
+              src={src}
+              alt={alt}
+              onClick={() => setZoom((z) => (z + 1) % ZOOMS.length)}
+              className="max-w-none cursor-zoom-in select-none"
+              style={{
+                height: `calc((100vh - 6rem) * ${scale})`,
+                cursor: zoom === ZOOMS.length - 1 ? 'zoom-out' : 'zoom-in',
+              }}
+              draggable={false}
+            />
+          </div>
         </div>
       </div>
-    </div>
+    </Portal>
   )
 }

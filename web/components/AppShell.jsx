@@ -1,6 +1,8 @@
 'use client'
 
-// Shared AppShell: navy Sidebar + Topbar + main canvas ("Midnight Sidebar" theme)
+// Shared AppShell ("Glass Bathroom" theme): the bathroom picture fixed behind
+// everything (.scene, app/globals.css), a floating glass Sidebar that folds to a rail,
+// the Topbar and the page. Pages fade in on each route change (app/*/template.js).
 import { useState } from 'react'
 import FallAlertBanner from './falls/FallAlertBanner'
 import { FallAlertsProvider } from './falls/FallAlertsProvider'
@@ -17,7 +19,8 @@ export default function AppShell({ role, userName, children }) {
   return (
     // One SSE connection for the whole shell: banner + bell + pages share it
     <FallAlertsProvider>
-      <div className="min-h-dvh bg-page lg:grid lg:grid-cols-[16rem_1fr]">
+      <div className="scene" aria-hidden="true" />
+      <div className="shell min-h-dvh">
         <Sidebar
           role={role}
           userName={userName}
@@ -25,7 +28,7 @@ export default function AppShell({ role, userName, children }) {
           open={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
         />
-        <div className="min-w-0 px-4 pb-10 pt-6 sm:px-6 lg:px-9 lg:pt-7">
+        <div className="min-w-0 px-4 pb-10 pt-5 sm:px-6 lg:pl-3 lg:pr-8 lg:pt-6">
           <Topbar role={role} userName={userName} onMenuOpen={() => setSidebarOpen(true)} />
           <FallAlertBanner />
           <main>{children}</main>

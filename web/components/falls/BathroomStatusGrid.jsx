@@ -69,7 +69,7 @@ export default function BathroomStatusGrid({ bathrooms, days }) {
     <section className="sedap-card">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-ink">สถานะห้องน้ำ</h2>
+          <h2 className="font-brand text-base font-bold text-ink">สถานะห้องน้ำ</h2>
           <p className="mt-0.5 text-xs text-ink-subtle">
             สีบอกการล้มล่าสุดของแต่ละห้อง (ไม่ใช่สถานะการเชื่อมต่อของเซนเซอร์)
           </p>
@@ -77,7 +77,7 @@ export default function BathroomStatusGrid({ bathrooms, days }) {
         {sorted.length > SHOWN && (
           <Link
             href="/admin/bathrooms"
-            className="inline-flex items-center gap-1 text-sm font-semibold text-primary-strong hover:underline"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-accent-strong hover:underline"
           >
             ดูทั้งหมด {sorted.length} ห้อง <ArrowRight className="size-4" />
           </Link>
@@ -87,7 +87,7 @@ export default function BathroomStatusGrid({ bathrooms, days }) {
       {!bathrooms && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-36 animate-pulse rounded-xl bg-subtle" />
+            <div key={i} className="h-36 animate-pulse rounded-2xl bg-subtle" />
           ))}
         </div>
       )}
@@ -111,10 +111,10 @@ export default function BathroomStatusGrid({ bathrooms, days }) {
             return (
               <li
                 key={b.id}
-                className={`flex flex-col gap-3 rounded-xl border bg-surface p-4 transition-colors ${tone.card}`}
+                className={`flex flex-col gap-3 rounded-2xl border bg-surface/70 p-4 transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-card ${tone.card}`}
               >
                 <div className="flex items-start gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-info/15 text-info">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-accent/15 text-accent-strong">
                     <ShowerHead className="size-5" />
                   </span>
                   <div className="min-w-0">

@@ -59,7 +59,9 @@ export default function AuditLogViewer() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-ink sm:text-3xl">บันทึกการใช้งานระบบ (Audit Log)</h1>
+        <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">
+          บันทึกการใช้งานระบบ (Audit Log)
+        </h1>
         <p className="mt-1 text-sm text-ink-subtle">
           ประวัติการเพิ่ม แก้ไข และลบข้อมูลทั้งหมด ว่าใครทำ ทำอะไร และเมื่อไร
         </p>

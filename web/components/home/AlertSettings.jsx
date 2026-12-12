@@ -53,7 +53,7 @@ export default function AlertSettings() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-ink sm:text-3xl">ตั้งค่าการแจ้งเตือน</h1>
+        <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">ตั้งค่าการแจ้งเตือน</h1>
         <p className="mt-1 text-sm text-ink-subtle">
           เลือกห้องน้ำที่ต้องการรับอีเมลแจ้งเตือนทันทีเมื่อตรวจพบการล้ม
         </p>
@@ -113,7 +113,7 @@ export default function AlertSettings() {
                   disabled={saving.has(w.bathroom.id)}
                   onClick={() => toggle(w)}
                   className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-60 ${
-                    on ? 'bg-primary' : 'bg-line-strong'
+                    on ? 'bg-accent' : 'bg-line-strong'
                   }`}
                 >
                   <span

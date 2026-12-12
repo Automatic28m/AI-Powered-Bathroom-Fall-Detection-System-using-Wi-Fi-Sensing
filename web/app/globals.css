@@ -2,76 +2,352 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Theme colors as "R G B" triplets, used by tailwind.config.js. Light is the default;
-   the "dark" class on <html> switches every color at once. See docs/DesignSystem.md. */
+/* "Glass Bathroom" theme. Colors are "R G B" triplets, used by tailwind.config.js.
+   Light is the default; the "dark" class on <html> switches every color at once.
+   Login follows the Mimo look (pastel, pill buttons), the app follows the Crestly look
+   (frosted glass cards over a picture). See docs/DesignSystem.md. */
 @layer base {
   :root {
     color-scheme: light;
-    --c-page: 238 241 245;
-    --c-surface: 255 255 255;
-    --c-subtle: 244 246 249;
-    --c-line: 227 231 238;
-    --c-line-strong: 207 214 224;
-    --c-ink: 28 36 51;
-    --c-ink-muted: 59 68 86;
-    --c-ink-subtle: 98 108 125;
-    --c-primary: 14 159 110;
-    --c-primary-strong: 10 122 85;
-    --c-danger: 229 72 77;
-    --c-danger-strong: 180 35 35;
-    --c-warning: 232 180 0;
-    --c-warning-strong: 138 106 0;
-    --c-info: 45 143 213;
-    --c-secondary: 91 106 138;
-    --c-nav: 15 27 43;
-    --c-nav-hover: 28 44 66;
-    --c-nav-text: 196 206 222;
-    --c-nav-muted: 138 151 171;
+    --c-page: 236 239 246;
+    --c-surface: 251 251 254;
+    --c-subtle: 242 241 249;
+    --c-line: 222 221 236;
+    --c-line-strong: 200 198 220;
+    --c-ink: 23 22 42;
+    --c-ink-muted: 38 37 58;
+    --c-ink-subtle: 67 65 88;
+    --c-primary: 13 117 102;
+    --c-primary-strong: 9 94 82;
+    --c-accent: 106 79 224;
+    --c-accent-strong: 82 54 201;
+    --c-danger: 194 51 31;
+    --c-danger-strong: 163 40 22;
+    --c-warning: 210 150 40;
+    --c-warning-strong: 133 86 0;
+    --c-info: 23 143 157;
+    --c-secondary: 107 105 132;
+    --c-on-danger: 255 255 255;
+
+    /* ---- BACKGROUND PICTURE ----------------------------------------------------
+       The bathroom behind the app and the login page. To use another picture, put
+       the file in public/backgrounds/ and change these two lines (one per mode).
+       A photo works too: url('/backgrounds/my-bathroom.webp'). */
+    --scene-image: url('/backgrounds/bathroom-light.svg');
+    /* Wash over the picture so text on the glass cards stays readable */
+    --scene-wash: linear-gradient(180deg, rgb(244 242 252 / 0.4), rgb(236 239 246 / 0.6));
+    --glass-edge: rgb(255 255 255 / 0.75);
+    --glass-alpha: 0.8;
   }
 
   .dark {
     color-scheme: dark;
-    --c-page: 9 14 22;
-    --c-surface: 17 25 38;
-    --c-subtle: 24 34 50;
-    --c-line: 31 42 58;
-    --c-line-strong: 44 58 79;
-    --c-ink: 230 237 243;
-    --c-ink-muted: 196 206 222;
-    --c-ink-subtle: 138 151 171;
-    --c-primary: 16 170 120;
-    --c-primary-strong: 61 220 151;
-    --c-danger: 255 107 107;
-    --c-danger-strong: 255 154 154;
-    --c-warning: 245 197 66;
-    --c-warning-strong: 245 197 66;
-    --c-info: 79 176 236;
-    --c-secondary: 154 167 192;
-    --c-nav: 11 18 30;
-    --c-nav-hover: 24 36 54;
-    --c-nav-text: 196 206 222;
-    --c-nav-muted: 138 151 171;
+    --c-page: 12 15 24;
+    --c-surface: 23 26 39;
+    --c-subtle: 31 34 51;
+    --c-line: 44 47 66;
+    --c-line-strong: 62 65 90;
+    --c-ink: 243 242 251;
+    --c-ink-muted: 228 226 242;
+    --c-ink-subtle: 196 194 216;
+    --c-primary: 99 214 191;
+    --c-primary-strong: 140 230 210;
+    --c-accent: 169 150 255;
+    --c-accent-strong: 201 191 255;
+    --c-danger: 255 155 136;
+    --c-danger-strong: 255 182 168;
+    --c-warning: 242 192 114;
+    --c-warning-strong: 242 192 114;
+    --c-info: 111 219 230;
+    --c-secondary: 150 148 175;
+    --c-on-danger: 42 13 8;
+
+    --scene-image: url('/backgrounds/bathroom-dark.svg');
+    --scene-wash: linear-gradient(180deg, rgb(10 12 24 / 0.4), rgb(12 15 24 / 0.62));
+    --glass-edge: rgb(255 255 255 / 0.08);
+    --glass-alpha: 0.74;
   }
 
   body {
     @apply bg-page text-ink;
+    font-feature-settings: 'ss01';
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
+  }
+
+  ::selection {
+    background: rgb(var(--c-accent) / 0.25);
   }
 }
 
 @layer components {
+  /* Frosted glass card (Crestly). The class name stays, so every page picks it up. */
   .sedap-card {
-    @apply rounded-card border border-line bg-surface p-6 shadow-card;
+    @apply rounded-card p-6 shadow-card;
+    background: rgb(var(--c-surface) / var(--glass-alpha));
+    border: 1px solid var(--glass-edge);
+    -webkit-backdrop-filter: blur(24px) saturate(1.4);
+    backdrop-filter: blur(24px) saturate(1.4);
+  }
+
+  .glass {
+    background: rgb(var(--c-surface) / var(--glass-alpha));
+    border: 1px solid var(--glass-edge);
+    -webkit-backdrop-filter: blur(24px) saturate(1.4);
+    backdrop-filter: blur(24px) saturate(1.4);
   }
 
   .sedap-input {
-    @apply h-12 w-full rounded-xl border border-line bg-surface px-4 text-sm text-ink placeholder-ink-subtle transition-colors hover:border-line-strong focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20;
+    @apply h-12 w-full rounded-2xl border border-line bg-surface/80 px-4 text-sm text-ink placeholder-ink-subtle/70 transition-[border-color,box-shadow] hover:border-line-strong focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15;
   }
 
+  /* Dark pill button (Mimo). Inverts in dark mode. */
   .sedap-btn-primary {
-    @apply inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary-strong disabled:opacity-50 dark:hover:bg-primary/85;
+    @apply inline-flex h-12 items-center justify-center gap-2 rounded-full bg-ink px-6 text-sm font-semibold text-page transition-[transform,box-shadow,opacity] hover:-translate-y-0.5 hover:shadow-pop active:translate-y-0 disabled:pointer-events-none disabled:opacity-50;
   }
 
   .sedap-btn-outline {
-    @apply inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-medium text-ink-muted transition-colors hover:bg-subtle;
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-full border border-line bg-surface/70 px-4 text-sm font-semibold text-ink-muted transition-colors hover:border-line-strong hover:bg-surface;
+  }
+
+  /* Small round icon button in the top bar */
+  .icon-btn {
+    @apply relative flex size-11 items-center justify-center rounded-2xl shadow-card transition-[transform,background-color] hover:-translate-y-0.5 active:translate-y-0;
+    background: rgb(var(--c-surface) / var(--glass-alpha));
+    border: 1px solid var(--glass-edge);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+  }
+
+  /* Brand gradient: aqua → sky → lavender */
+  .brand-gradient {
+    background: linear-gradient(135deg, #5fd9e3, #8fb8ff 45%, #a78bfa);
+  }
+  .text-gradient {
+    @apply bg-clip-text text-transparent;
+    background-image: linear-gradient(100deg, #18a0b0, #5b7cf5 50%, #8b5cf6);
+  }
+  .dark .text-gradient {
+    background-image: linear-gradient(100deg, #6fdbe6, #9fb8ff 50%, #c4b5fd);
+  }
+}
+
+/* ---- Background scene ------------------------------------------------------------ */
+.scene {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-image: var(--scene-wash), var(--scene-image);
+  background-size: cover;
+  background-position: center;
+  pointer-events: none;
+  /* A little soft focus, so the room stays a backdrop and never competes with the cards */
+  filter: blur(1.5px);
+  transform: scale(1.02);
+}
+
+/* ---- App shell: sidebar folds to an icon rail (html[data-rail], lib/theme.js) ---- */
+.shell {
+  transition: grid-template-columns 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (min-width: 1024px) {
+  .shell {
+    display: grid;
+    grid-template-columns: 18.5rem minmax(0, 1fr);
+  }
+  html[data-rail] .shell {
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+  }
+  .rail-text {
+    transition:
+      opacity 200ms ease,
+      max-width 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    max-width: 14rem;
+  }
+  html[data-rail] .rail-text {
+    opacity: 0;
+    max-width: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  html[data-rail] .rail-hide {
+    display: none;
+  }
+  html[data-rail] .rail-center {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .rail-flip {
+    transition: transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  html[data-rail] .rail-flip {
+    transform: rotate(180deg);
+  }
+}
+
+/* ---- Light/dark switch: circle reveal from the button (View Transitions API) ---- */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+.theme-icon {
+  transition:
+    transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 300ms ease;
+}
+.theme-sun {
+  transform: rotate(0) scale(1);
+}
+.theme-moon {
+  transform: rotate(-90deg) scale(0);
+  opacity: 0;
+}
+.dark .theme-sun {
+  transform: rotate(90deg) scale(0);
+  opacity: 0;
+}
+.dark .theme-moon {
+  transform: rotate(0) scale(1);
+  opacity: 1;
+}
+
+/* ---- Mascot "น้องเวฟ" (components/Mascot.jsx) ---------------------------------------- */
+@keyframes mascot-float {
+  50% {
+    transform: translateY(-10px);
+  }
+}
+@keyframes mascot-shadow {
+  50% {
+    transform: scaleX(0.82);
+    opacity: 0.08;
+  }
+}
+@keyframes mascot-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes mascot-wave {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  40% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+}
+@keyframes mascot-sweat {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.9;
+  }
+  50% {
+    transform: translateY(6px);
+    opacity: 0.5;
+  }
+}
+@keyframes mascot-wiggle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-6deg);
+  }
+  75% {
+    transform: rotate(6deg);
+  }
+}
+.mascot-body {
+  animation: mascot-float 4s ease-in-out infinite;
+  transform-box: fill-box;
+}
+.mascot-shadow {
+  animation: mascot-shadow 4s ease-in-out infinite;
+  transform-origin: 50% 50%;
+  transform-box: fill-box;
+}
+.mascot-eye {
+  animation: mascot-blink 5s infinite;
+  transform-origin: 50% 50%;
+  transform-box: fill-box;
+}
+.mascot-pupils {
+  transition: transform 160ms ease-out;
+}
+.mascot-arc {
+  animation: mascot-wave 2.2s ease-out infinite;
+  transform-origin: 50% 100%;
+  transform-box: fill-box;
+}
+.mascot-arc-2 {
+  animation-delay: 0.5s;
+}
+.mascot-sweat {
+  animation: mascot-sweat 1.6s ease-in-out infinite;
+}
+.mascot-hit:hover .mascot-body,
+.mascot-wiggle .mascot-body {
+  animation:
+    mascot-wiggle 600ms ease-in-out,
+    mascot-float 4s ease-in-out 600ms infinite;
+}
+
+/* ---- Stagger: children rise in one after another on page load ------------------- */
+.stagger > * {
+  animation: rise-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.stagger > *:nth-child(2) {
+  animation-delay: 60ms;
+}
+.stagger > *:nth-child(3) {
+  animation-delay: 120ms;
+}
+.stagger > *:nth-child(4) {
+  animation-delay: 180ms;
+}
+.stagger > *:nth-child(5) {
+  animation-delay: 240ms;
+}
+.stagger > *:nth-child(n + 6) {
+  animation-delay: 300ms;
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  /* "none", not translateY(0): a kept transform would trap position:fixed children */
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* People who ask the system for less motion get none */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
   }
 }

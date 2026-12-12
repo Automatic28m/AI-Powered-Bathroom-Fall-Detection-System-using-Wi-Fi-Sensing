@@ -35,7 +35,7 @@ export default function BathroomsManager() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-ink sm:text-3xl">จัดการข้อมูลห้องน้ำ</h1>
+          <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">จัดการข้อมูลห้องน้ำ</h1>
           <p className="mt-1 text-sm text-ink-subtle">
             เพิ่มห้องน้ำ แก้ไข Rx MAC และอัปโหลด baseline (ควรปรับเทียบใหม่ทุก {months} เดือน)
           </p>

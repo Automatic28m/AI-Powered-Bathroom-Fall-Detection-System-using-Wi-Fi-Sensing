@@ -53,7 +53,7 @@ export default function FallHistory() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-ink sm:text-3xl">ประวัติการล้ม</h1>
+        <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">ประวัติการล้ม</h1>
         <p className="mt-1 text-sm text-ink-subtle">
           เหตุการณ์การล้มทั้งหมดทุกบ้าน พร้อมวันเวลา ห้องน้ำ และภาพ DAPD Heatmap
         </p>

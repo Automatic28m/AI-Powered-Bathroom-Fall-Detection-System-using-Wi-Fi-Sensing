@@ -32,7 +32,7 @@ export default function HousesManager() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-ink sm:text-3xl">จัดการข้อมูลบ้าน</h1>
+          <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">จัดการข้อมูลบ้าน</h1>
           <p className="mt-1 text-sm text-ink-subtle">เพิ่มบ้าน ดูรายละเอียด และแก้ไขข้อมูลบ้าน</p>
         </div>
         <button

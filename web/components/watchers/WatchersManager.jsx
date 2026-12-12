@@ -72,7 +72,9 @@ export default function WatchersManager() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-ink sm:text-3xl">กำหนดห้องที่ผู้ใช้งานติดตาม</h1>
+          <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">
+            กำหนดห้องที่ผู้ใช้งานติดตาม
+          </h1>
           <p className="mt-1 text-sm text-ink-subtle">
             ผูกผู้ใช้งานกับบ้าน และเลือกห้องน้ำที่ผู้ใช้งานจะได้รับการแจ้งเตือน
           </p>

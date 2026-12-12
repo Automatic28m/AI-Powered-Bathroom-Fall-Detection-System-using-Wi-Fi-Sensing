@@ -27,6 +27,9 @@
 #include <WiFi.h>
 #include <WiFiUdp.h>
 #include <esp_wifi.h>
+#include <esp_wifi_default.h>
+#include <esp_netif.h>
+#include <esp_private/wifi.h>
 #include <esp_timer.h>
 #include <lwip/sockets.h>
 #include <Preferences.h>
@@ -217,6 +220,7 @@ static uint8_t scan_quietest() {
   led_set(LED_PURPLE);
   scanning = true;
   have_rx  = false;
+  esp_wifi_internal_set_fix_rate(WIFI_IF_AP, false, WIFI_PHY_RATE_MCS0_LGI);
   vTaskDelay(pdMS_TO_TICKS(20));  // let ping_task finish any in-flight send before closing socket
   if (ping_sock >= 0) {
     lwip_close(ping_sock);
@@ -307,7 +311,20 @@ void setup() {
   Serial.println();
   pinMode(BOOT_PIN, INPUT_PULLUP);
 
+  // Re-initialize Wi-Fi with TX A-MPDU disabled so esp_wifi_internal_set_fix_rate()
+  // can lock UDP data frames to MCS0 (prevents MCS6/7 <-> MCS5 +1 dB TX power steps).
   WiFi.mode(WIFI_AP);
+  esp_wifi_stop();
+  esp_wifi_deinit();
+  wifi_init_config_t wcfg = WIFI_INIT_CONFIG_DEFAULT();
+  wcfg.ampdu_tx_enable = 0;
+  esp_wifi_init(&wcfg);
+  esp_wifi_set_storage(WIFI_STORAGE_RAM);
+  esp_netif_t *ap_ni = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
+  if (ap_ni) esp_netif_attach_wifi_ap(ap_ni);
+  esp_wifi_set_default_wifi_ap_handlers();
+  esp_wifi_set_mode(WIFI_MODE_AP);
+  esp_wifi_start();
   esp_wifi_get_mac(WIFI_IF_AP, ap_mac);
   snprintf(ap_ssid, sizeof(ap_ssid), SSID_PREFIX "%02X%02X%02X", ap_mac[3], ap_mac[4], ap_mac[5]);
 
@@ -345,7 +362,9 @@ void loop() {
       rx_addr = from;
       rx_ip_u32.store((uint32_t)from, std::memory_order_relaxed);
       have_rx.store(true, std::memory_order_release);
-      Serial.printf("# receiver found at %s\n", rx_addr.toString().c_str());
+      esp_err_t fr = esp_wifi_internal_set_fix_rate(WIFI_IF_AP, true, WIFI_PHY_RATE_MCS0_LGI);
+      Serial.printf("# receiver found at %s (fix_rate MCS0 -> %s)\n",
+                    rx_addr.toString().c_str(), esp_err_to_name(fr));
     }
     hello_rx++;
   }
@@ -359,6 +378,7 @@ void loop() {
     // A receiver that left will rejoin and send HELLO again; until then don't send
     if (sta == 0 && have_rx.load()) {
       have_rx.store(false, std::memory_order_release);
+      esp_wifi_internal_set_fix_rate(WIFI_IF_AP, false, WIFI_PHY_RATE_MCS0_LGI);
       Serial.println("# receiver left, waiting for HELLO");
     }
 

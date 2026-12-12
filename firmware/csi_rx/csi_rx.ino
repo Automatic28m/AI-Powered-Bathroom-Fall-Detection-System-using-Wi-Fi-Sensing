@@ -138,6 +138,9 @@ static void csi_cb(void *ctx, wifi_csi_info_t *info) {
   if (!info || !csi_q) return;
   cb_total++;
   if (!filter_ready || memcmp(info->mac, filter_bssid, 6) != 0) return;
+  // Keep only 802.11 Data frames (type == 2); drop Management frames (e.g. Beacons
+  // sent at fixed MCS0) which use a separate sequence-number space.
+  if (!info->hdr || (info->hdr[0] & 0x0C) != 0x08) return;
 
   csi_item_t it;
   it.rx_seq  = info->rx_seq;

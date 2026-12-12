@@ -4,6 +4,7 @@ One file, one command:   python train_nitro.py
 Several seeds:           python train_nitro.py --seeds 42 43 44
 One person held out:     python train_nitro.py --holdout p03
 For the log:             python train_nitro.py --run-id RUN-004 --dataset-id DS-004 --env-id ENV-04
+Window variants:         python train_nitro.py --variant B   (or: train_b.py / train_c.py / train_d.py)
 Quick check of the setup: python train_nitro.py --smoke
 
 Steps: read every take of the original datasets (v1 and v2) -> filter and subtract the
@@ -50,10 +51,31 @@ DATASETS = [
 NORMALIZE_AMPLITUDE = True  # 13 * amp / row mean; v2 amplitude is about 4x v1
 ACTION_STARTS_S = [1.5, 2.0, 2.5]  # training windows (3 s each), seconds from the clip start
 EVAL_START_S = 2.0  # the window used for validation and testing
+# windows over the whole clip of a normal take: variant D training and the long_normal check
+NORMAL_STARTS_S = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
 CONTROL_START_S = 0.0  # before the cue: used only for the control check
 WINDOW = 300
 MONITOR_HOP = 100  # free_move clips: one window per second
 SPLIT = (0.70, 0.15, 0.15)
+
+# How training windows are cut and augmented. Validation, test and control are the same in every
+# variant, so the results can be compared. B and C change the fall takes, D the normal takes.
+#   fall_starts_s:    training window starts of a fall take, seconds from the clip start
+#   flip_all:         True = every fall window plus its flipped copy; False = one random copy
+#   normal_starts_s:  training window starts of a normal take
+#   normal_per_epoch: None = all of them every epoch; n = n drawn at random for each take
+_A = {
+    "fall_starts_s": ACTION_STARTS_S,
+    "flip_all": False,
+    "normal_starts_s": ACTION_STARTS_S,
+    "normal_per_epoch": None,
+}
+VARIANTS = {
+    "A": _A,
+    "B": {**_A, "fall_starts_s": [1.75, 2.0, 2.25], "flip_all": True},
+    "C": {**_A, "fall_starts_s": [1.5, 1.75, 2.0, 2.25, 2.5], "flip_all": True},
+    "D": {**_A, "normal_starts_s": NORMAL_STARTS_S, "normal_per_epoch": 3},
+}
 
 CFG = {
     "batch_size": 8,  # out of memory on 4 GB? use 4 and accum_steps 2
@@ -66,7 +88,8 @@ CFG = {
     "weight_decay": 1e-4,
     "fall_copies": 2,  # fall windows are used twice (second copy augmented)
     "image_size": 112,
-    "num_workers": 2,  # Windows: 0 if DataLoader workers cause problems
+    # Windows cannot send the dataset class to worker processes
+    "num_workers": 2 if sys.platform.startswith("linux") else 0,
     "mixed_precision": True,  # fp16 on CUDA, saves VRAM
 }
 COLOR_MAX = 0.266  # DAPD peak for a constant signal, fixed colour scale
@@ -80,6 +103,9 @@ def parse_args():
     ap.add_argument("--holdout", default=None, help="person kept out of training, e.g. p03")
     ap.add_argument("--rebuild", action="store_true", help="rebuild the DAPD cache")
     ap.add_argument("--smoke", action="store_true", help="tiny run to test the setup")
+    ap.add_argument(
+        "--variant", choices=sorted(VARIANTS), default="A", help="training window setup"
+    )
     ap.add_argument(
         "--run-id",
         default=None,
@@ -169,7 +195,7 @@ def assign_split(takes):
 # ======================================================================================
 # 4. Windows and DAPD images (cached)
 # ======================================================================================
-def build_windows(takes, monitors, smoke):
+def build_windows(takes, monitors, smoke, variant):
     import numpy as np
     import pandas as pd
 
@@ -206,7 +232,12 @@ def build_windows(takes, monitors, smoke):
             skipped.append((r["take_id"], str(e)))
             continue
         if kind == "action":
-            starts = [CONTROL_START_S] + ACTION_STARTS_S
+            fall = r["label"] == "fall"
+            starts = [CONTROL_START_S] + (
+                VARIANTS[variant]["fall_starts_s"]
+                if fall
+                else sorted({*ACTION_STARTS_S, *NORMAL_STARTS_S})
+            )
             split = r["split"]
         else:
             starts = [s / 100 for s in range(0, len(sig) - WINDOW + 1, MONITOR_HOP)]
@@ -242,7 +273,8 @@ def load_or_build(args):
     import numpy as np
     import pandas as pd
 
-    cache = Path(WORK_DIR) / "cache" / ("smoke" if args.smoke else "full")
+    name = "smoke_long" if args.smoke else "full_long"  # holds the whole-clip normal windows
+    cache = Path(WORK_DIR) / "cache" / (name if args.variant == "A" else f"{name}_{args.variant}")
     if not args.rebuild and (cache / "dapd.npz").is_file():
         print("using cached DAPD images:", cache)
         return np.load(cache / "dapd.npz")["images"], pd.read_csv(cache / "samples.csv")
@@ -251,7 +283,7 @@ def load_or_build(args):
     print(
         f"takes: {len(takes)} action, {len(monitors)} free_move; building DAPD images (a few minutes)"
     )
-    images, samples, skipped = build_windows(takes, monitors, args.smoke)
+    images, samples, skipped = build_windows(takes, monitors, args.smoke, args.variant)
     cache.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(cache / "dapd.npz", images=images)
     samples.to_csv(cache / "samples.csv", index=False)
@@ -283,6 +315,8 @@ def run_training(images, samples, seed, holdout, args, run_dir):
     )
     amp_on = CFG["mixed_precision"] and device == "cuda"
     cfg = dict(CFG)
+    setup = VARIANTS[args.variant]
+    flip_all = setup["flip_all"]
     if args.smoke:
         cfg.update(max_epochs=2, unfreeze_epoch=2, num_workers=0)
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -307,6 +341,8 @@ def run_training(images, samples, seed, holdout, args, run_dir):
         return (rgb.permute(1, 0, 2, 3) - mean) / std
 
     def augment(density):
+        if flip_all:  # reverse the subcarrier order of all 8 frames
+            return density[:, ::-1].copy()
         shift, flip = random.choice([(True, False), (False, True), (True, True)])
         if shift:
             order = np.clip(np.arange(len(density)) + random.choice([-1, 1]), 0, len(density) - 1)
@@ -332,23 +368,53 @@ def run_training(images, samples, seed, holdout, args, run_dir):
             density = augment(self.images[i]) if augmented else self.images[i]
             return to_video(density), int(self.labels[i]), i
 
+    class PerTake:
+        """Each epoch: every fall item and normal_per_epoch random windows of each normal take."""
+
+        def __init__(self, items, per_take):
+            self.keep, takes = [], {}
+            for n, (i, _) in enumerate(items):
+                if samples.label[i] == "fall":
+                    self.keep.append(n)
+                else:
+                    takes.setdefault(samples.take_id[i], []).append(n)
+            self.takes, self.per_take = list(takes.values()), per_take
+
+        def __iter__(self):
+            chosen = list(self.keep)
+            for windows in self.takes:
+                chosen += random.sample(windows, min(self.per_take, len(windows)))
+            random.shuffle(chosen)
+            return iter(chosen)
+
+        def __len__(self):
+            return len(self.keep) + sum(min(self.per_take, len(w)) for w in self.takes)
+
     def select():
-        action = (samples.split != "monitor") & ~samples.is_control
+        normal = samples.label != "fall"
+        usable = ~normal | samples.start_s.isin(setup["normal_starts_s"])
+        action = (samples.split != "monitor") & ~samples.is_control & usable
+        long_normal = (
+            normal & ~samples.is_control & samples.start_s.isin(NORMAL_STARTS_S)
+        )  # every part of the held-back normal clips
         if holdout is None:
             train = action & (samples.split == "train")
             val = samples.is_eval & (samples.split == "val")
             test = samples.split == "test"
+            long_normal &= test
         else:
             others = samples.volunteer != holdout
             train = action & others & (samples.split != "val")
             val = samples.is_eval & others & (samples.split == "val")
             test = (samples.split != "monitor") & ~others
+            long_normal &= test
         parts = {
             "train": train,
             "val": val,
             "test": test & samples.is_eval,
             "control": test & samples.is_control,
             "monitor": (samples.split == "monitor") & (samples.volunteer != holdout),
+            "long_normal": long_normal,
         }
         return {k: samples.index[v].tolist() for k, v in parts.items()}
 
@@ -380,10 +446,15 @@ def run_training(images, samples, seed, holdout, args, run_dir):
     np.random.seed(seed)
     torch.manual_seed(seed)
     model = build_model()
+    train_set = Windows(parts["train"], train=True)
+    sampler = None
+    if setup["normal_per_epoch"]:
+        sampler = PerTake(train_set.items, setup["normal_per_epoch"])
     loader = DataLoader(
-        Windows(parts["train"], train=True),
+        train_set,
         batch_size=cfg["batch_size"],
-        shuffle=True,
+        shuffle=sampler is None,
+        sampler=sampler,
         num_workers=cfg["num_workers"],
         persistent_workers=cfg["num_workers"] > 0,
     )
@@ -452,7 +523,7 @@ def run_training(images, samples, seed, holdout, args, run_dir):
     model.load_state_dict(torch.load(run_dir / "best.pt", map_location=device, weights_only=True))
     pd.DataFrame(history).to_csv(run_dir / "history.csv", index=False)
     frames = []
-    for part in ("val", "test", "control", "monitor"):
+    for part in ("val", "test", "control", "monitor", "long_normal"):
         if parts[part]:
             order, probs, _ = predict(model, parts[part])
             frames.append(samples.loc[order].assign(part=part, p_fall=probs))
@@ -473,6 +544,10 @@ def run_training(images, samples, seed, holdout, args, run_dir):
     info = {
         "seed": seed,
         "holdout": holdout,
+        "variant": args.variant,
+        "fall_starts_s": setup["fall_starts_s"],
+        "normal_starts_s": setup["normal_starts_s"],
+        "normal_per_epoch": setup["normal_per_epoch"],
         "config": cfg,
         "normalize_amplitude": NORMALIZE_AMPLITUDE,
         "device": device,
@@ -497,6 +572,8 @@ def run_training(images, samples, seed, holdout, args, run_dir):
         "latency_ms_p95": float(np.percentile(times[3:], 95)),
         "windows": {k: len(v) for k, v in parts.items()},
     }
+    if sampler is not None:  # train windows seen in one epoch, copies included
+        info["windows"]["train_per_epoch"] = len(sampler)
     (run_dir / "run.json").write_text(json.dumps(info, indent=2))
     return preds, info, parts, hist
 
@@ -690,7 +767,18 @@ def evaluate(preds, run_dir, run_id, info, parts, hist, samples, args):
             "Best epoch": info["best_epoch"],
             "Patience": cfg["patience"],
             "Fall copies": cfg["fall_copies"],
-            "Augmentation": "frame shift, vertical flip (falls)",
+            "Augmentation": f"variant {args.variant}: fall windows at {info['fall_starts_s']} s, "
+            + (
+                "each also flipped"
+                if VARIANTS[args.variant]["flip_all"]
+                else "random shift/flip copy"
+            )
+            + (
+                f"; normal windows at {info['normal_starts_s']} s, "
+                f"{info['normal_per_epoch']} drawn per take per epoch"
+                if info["normal_per_epoch"]
+                else ""
+            ),
             "Seed": info["seed"],
             "Train time (min)": info["train_minutes"],
             "Peak VRAM (GB)": info["peak_vram_gb"] or "",
@@ -781,6 +869,21 @@ def evaluate(preds, run_dir, run_id, info, parts, hist, samples, args):
     print(
         f"false alarms: {events} in {seconds / 60:.1f} min of free_move ({events / (seconds / 3600):.1f} per hour)"
     )
+    long_normal = part("long_normal")
+    if len(long_normal):
+        alarm = long_normal.p_fall >= thr
+        report = {
+            "threshold": thr,
+            "windows": len(long_normal),
+            "alarm_windows": int(alarm.sum()),
+            "takes": int(long_normal.take_id.nunique()),
+            "takes_with_alarm": int(long_normal[alarm].take_id.nunique()),
+        }
+        (run_dir / "long_normal.json").write_text(json.dumps(report, indent=2))
+        print(
+            "normal clips over their whole length: {alarm_windows}/{windows} windows raise an alarm, "
+            "{takes_with_alarm}/{takes} clips".format(**report)
+        )
     print("log files for the Google Sheet: log_*.csv in", run_dir)
 
 
@@ -795,6 +898,8 @@ def main():
     tag = "smoke" if args.smoke else "runs"
     for seed in args.seeds:
         name = f"r2plus1d_{'holdout_' + args.holdout if args.holdout else 'time_block'}_seed{seed}"
+        if args.variant != "A":
+            name = f"{name}_{args.variant}"
         run_id = (
             (args.run_id + (f"-s{seed}" if len(args.seeds) > 1 else "")) if args.run_id else name
         )

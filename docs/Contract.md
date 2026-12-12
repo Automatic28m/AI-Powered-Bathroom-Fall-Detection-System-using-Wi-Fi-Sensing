@@ -29,6 +29,7 @@ Our agreement on who does what and how we work together. If something here stops
 - CSI processing on the central server (Python AI service: receives the gateway's UDP packets)
 - Converting CSI time-series into DAPD heatmaps
 - VLM on vLLM: zero-shot, few-shot and LoRA experiments, compared against the R(2+1)D baseline (DapFall)
+- Model training mainly on the Acer Nitro; the edge server runs the trained models
 - Dataset split (70:15:15) and evaluation: accuracy, precision, recall, F1, false alarms per hour, inference time. Target: **≥ 85% accuracy**
 - Fall decision: saving fall events and heatmaps to the database
 - Email alerts when a fall is detected

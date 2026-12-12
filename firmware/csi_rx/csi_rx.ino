@@ -187,6 +187,25 @@ static void begin_join() {
   t_reconnect_ms = millis();
 }
 
+static void print_info() {
+  Serial.printf("#INFO,fw=csi_rx,frame_ver=%d,rx_mac=%02x:%02x:%02x:%02x:%02x:%02x,"
+                "tx_ssid=%s,tx_bssid=%02x:%02x:%02x:%02x:%02x:%02x,ch=%d\n",
+                FRAME_VERSION, rx_mac[0], rx_mac[1], rx_mac[2], rx_mac[3], rx_mac[4], rx_mac[5],
+                pair_cfg.ssid, pair_cfg.bssid[0], pair_cfg.bssid[1], pair_cfg.bssid[2],
+                pair_cfg.bssid[3], pair_cfg.bssid[4], pair_cfg.bssid[5], pair_cfg.channel);
+}
+
+// The transmitter can move channel (its SCAN command). When the saved channel
+// misses, the driver scans every channel for our BSSID by itself; remember
+// where it was found so #INFO is right and the next join goes straight there.
+static bool sync_channel(uint8_t ch) {
+  if (ch == 0 || ch == pair_cfg.channel) return false;
+  Serial.printf("# tx moved to ch %d (was %d), saved\n", ch, pair_cfg.channel);
+  pair_cfg.channel = ch;
+  save_pairing();
+  return true;
+}
+
 // Called every time the link comes up, at boot and after a rejoin
 static void on_connected() {
   memcpy(filter_bssid, WiFi.BSSID(), 6);
@@ -198,15 +217,8 @@ static void on_connected() {
                 filter_bssid[0], filter_bssid[1], filter_bssid[2],
                 filter_bssid[3], filter_bssid[4], filter_bssid[5]);
 
-  // The transmitter can move channel (its SCAN command). When the saved channel
-  // misses, the driver scans every channel for our BSSID by itself; remember
-  // where it was found so #INFO is right and the next join goes straight there.
-  uint8_t ch = (uint8_t)WiFi.channel();
-  if (ch != 0 && ch != pair_cfg.channel) {
-    Serial.printf("# tx moved to ch %d (was %d), saved\n", ch, pair_cfg.channel);
-    pair_cfg.channel = ch;
-    save_pairing();
-  }
+  sync_channel((uint8_t)WiFi.channel());
+  print_info();
 
   udp_hello.stop();                        // fresh socket after a rejoin
   udp_hello.begin(HELLO_PORT);
@@ -219,14 +231,6 @@ static void start_reconnect(const char *why) {
   WiFi.disconnect();
   delay(100);
   begin_join();
-}
-
-static void print_info() {
-  Serial.printf("#INFO,fw=csi_rx,frame_ver=%d,rx_mac=%02x:%02x:%02x:%02x:%02x:%02x,"
-                "tx_ssid=%s,tx_bssid=%02x:%02x:%02x:%02x:%02x:%02x,ch=%d\n",
-                FRAME_VERSION, rx_mac[0], rx_mac[1], rx_mac[2], rx_mac[3], rx_mac[4], rx_mac[5],
-                pair_cfg.ssid, pair_cfg.bssid[0], pair_cfg.bssid[1], pair_cfg.bssid[2],
-                pair_cfg.bssid[3], pair_cfg.bssid[4], pair_cfg.bssid[5], pair_cfg.channel);
 }
 
 // "PAIR" on serial: forget the paired Tx and restart into pairing
@@ -303,7 +307,6 @@ void setup() {
   } else {
     pair_with_strongest();
   }
-  print_info();
 
   begin_join();
   Serial.print("# connecting");
@@ -353,7 +356,10 @@ void loop() {
   }
 
   csi_item_t it;
-  while (xQueueReceive(csi_q, &it, 0) == pdTRUE) write_frame(it);
+  while (xQueueReceive(csi_q, &it, 0) == pdTRUE) {
+    if (sync_channel(it.channel)) print_info();
+    write_frame(it);
+  }
 
   if (now - t_stat_ms >= 1000) {
     t_stat_ms += 1000;

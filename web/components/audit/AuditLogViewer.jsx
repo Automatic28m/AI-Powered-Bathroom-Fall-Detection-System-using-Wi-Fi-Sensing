@@ -59,17 +59,17 @@ export default function AuditLogViewer() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-[#464255] sm:text-[2rem]">
+        <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">
           บันทึกการใช้งานระบบ (Audit Log)
         </h1>
-        <p className="mt-1 text-sm text-[#a3a3a3]">
+        <p className="mt-1 text-sm text-ink-subtle">
           ประวัติการเพิ่ม แก้ไข และลบข้อมูลทั้งหมด ว่าใครทำ ทำอะไร และเมื่อไร
         </p>
       </div>
 
       <div className="sedap-card p-0">
         {/* Filters */}
-        <div className="grid gap-3 border-b border-[#ebebeb] p-4 sm:grid-cols-2 sm:p-6 xl:grid-cols-[1fr_10rem_12rem_auto]">
+        <div className="grid gap-3 border-b border-line p-4 sm:grid-cols-2 sm:p-6 xl:grid-cols-[1fr_10rem_12rem_auto]">
           <div className="relative sm:col-span-2 xl:col-span-1">
             <input
               type="search"
@@ -79,7 +79,7 @@ export default function AuditLogViewer() {
               className="sedap-input pr-11"
               aria-label="ค้นหาบันทึก"
             />
-            <Search className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-[#a3a3a3]" />
+            <Search className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-ink-subtle" />
           </div>
           <select
             value={action}
@@ -116,7 +116,7 @@ export default function AuditLogViewer() {
               className="sedap-input w-auto flex-1"
               aria-label="ตั้งแต่วันที่"
             />
-            <span className="text-sm text-[#a3a3a3]">ถึง</span>
+            <span className="text-sm text-ink-subtle">ถึง</span>
             <input
               type="date"
               value={to}
@@ -141,7 +141,7 @@ export default function AuditLogViewer() {
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px] text-left text-sm">
-            <thead className="bg-[#f3f2f7]/60 text-xs font-semibold uppercase text-[#464255]">
+            <thead className="bg-subtle/60 text-xs font-semibold uppercase text-ink-muted">
               <tr>
                 <th className={TH}>วันเวลา</th>
                 <th className={TH}>ผู้ดำเนินการ</th>
@@ -153,7 +153,7 @@ export default function AuditLogViewer() {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#ebebeb]">
+            <tbody className="divide-y divide-line">
               <TableStates
                 colSpan={6}
                 loading={loading}
@@ -168,16 +168,16 @@ export default function AuditLogViewer() {
                   const actorName = row.actor?.username ?? row.details?.actorUsername ?? '—'
                   return (
                     <Fragment key={row.id}>
-                      <tr className="hover:bg-[#f3f2f7]/50">
-                        <td className={`${TD} whitespace-nowrap text-[#333333]`}>
+                      <tr className="hover:bg-subtle/50">
+                        <td className={`${TD} whitespace-nowrap text-ink`}>
                           {formatDateTime(row.createdAt)}
                         </td>
                         <td className={TD}>
-                          <p className="font-semibold text-[#464255]">{actorName}</p>
+                          <p className="font-semibold text-ink-muted">{actorName}</p>
                           {row.actor ? (
-                            <p className="text-xs text-[#a3a3a3]">{row.actor.fullName}</p>
+                            <p className="text-xs text-ink-subtle">{row.actor.fullName}</p>
                           ) : (
-                            <p className="text-xs text-[#a3a3a3]">
+                            <p className="text-xs text-ink-subtle">
                               {actorName === 'seed' ? 'ระบบ (seed)' : 'บัญชีถูกลบแล้ว'}
                             </p>
                           )}
@@ -189,12 +189,12 @@ export default function AuditLogViewer() {
                             {act.label}
                           </span>
                         </td>
-                        <td className={`${TD} text-[#333333]`}>
+                        <td className={`${TD} text-ink`}>
                           {ENTITY_LABELS[
                             /** @type {keyof typeof ENTITY_LABELS} */ (row.entityType)
                           ] ?? row.entityType}
                         </td>
-                        <td className={`${TD} max-w-xs text-[#333333]`}>
+                        <td className={`${TD} max-w-xs text-ink`}>
                           <span className="line-clamp-2">
                             {summaryOf(row.entityType, row.details)}
                           </span>
@@ -205,7 +205,7 @@ export default function AuditLogViewer() {
                             onClick={() => setOpen(isOpen ? null : row.id)}
                             aria-expanded={isOpen}
                             aria-controls={`audit-${row.id}`}
-                            className="inline-flex size-9 items-center justify-center rounded-[10px] text-[#464255] transition-colors hover:bg-[#f3f2f7]"
+                            className="inline-flex size-9 items-center justify-center rounded-[10px] text-ink-muted transition-colors hover:bg-subtle"
                             aria-label={isOpen ? 'ซ่อนรายละเอียด' : 'ดูรายละเอียด'}
                             title={isOpen ? 'ซ่อนรายละเอียด' : 'ดูรายละเอียด'}
                           >
@@ -216,21 +216,21 @@ export default function AuditLogViewer() {
                         </td>
                       </tr>
                       {isOpen && (
-                        <tr id={`audit-${row.id}`} className="bg-[#f3f2f7]/40">
+                        <tr id={`audit-${row.id}`} className="bg-subtle/40">
                           <td colSpan={6} className="px-6 py-4">
                             <dl className="grid gap-x-6 gap-y-2 text-xs sm:grid-cols-[10rem_1fr]">
                               {detailLines(row.details).map((line) => (
                                 <Fragment key={line.key}>
-                                  <dt className="text-[#a3a3a3]">{line.label}</dt>
+                                  <dt className="text-ink-subtle">{line.label}</dt>
                                   <dd
-                                    className={`break-all ${line.changed ? 'font-semibold text-[#2d9cdb]' : 'text-[#333333]'}`}
+                                    className={`break-all ${line.changed ? 'font-semibold text-info' : 'text-ink'}`}
                                   >
                                     {line.text}
                                   </dd>
                                 </Fragment>
                               ))}
-                              <dt className="text-[#a3a3a3]">รหัสอ้างอิง</dt>
-                              <dd className="font-mono text-[#a3a3a3]">
+                              <dt className="text-ink-subtle">รหัสอ้างอิง</dt>
+                              <dd className="font-mono text-ink-subtle">
                                 {row.entityType}#{row.entityId} · log#{row.id}
                               </dd>
                             </dl>

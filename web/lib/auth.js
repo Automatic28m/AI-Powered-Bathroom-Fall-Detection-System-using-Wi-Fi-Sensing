@@ -17,7 +17,7 @@ import { db } from '@/lib/db'
 export const ACCOUNT_DISABLED = 'ACCOUNT_DISABLED'
 
 export const auth = betterAuth({
-  appName: 'FallWatch.',
+  appName: 'FallSense',
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.NEXT_PUBLIC_APP_URL,
   database: prismaAdapter(db, { provider: 'postgresql' }),

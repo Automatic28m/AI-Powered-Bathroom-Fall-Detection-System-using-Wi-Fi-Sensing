@@ -35,3 +35,19 @@ export function formatTime(value) {
 
 /** URL of a fall's heatmap PNG (auth checked by the API) @param {number} id */
 export const heatmapUrl = (id) => `/api/fall-events/${id}/heatmap`
+
+/**
+ * How long ago, e.g. "5 นาทีที่แล้ว", "เมื่อวาน", "3 วันที่แล้ว".
+ * @param {string | Date} value
+ * @param {Date} [now]
+ */
+export function formatAgo(value, now = new Date()) {
+  const seconds = Math.round((new Date(value).getTime() - now.getTime()) / 1000)
+  const rtf = new Intl.RelativeTimeFormat('th', { numeric: 'auto' })
+  const abs = Math.abs(seconds)
+  if (abs < 60) return 'เมื่อสักครู่'
+  if (abs < 3600) return rtf.format(Math.round(seconds / 60), 'minute')
+  if (abs < 86_400) return rtf.format(Math.round(seconds / 3600), 'hour')
+  if (abs < 30 * 86_400) return rtf.format(Math.round(seconds / 86_400), 'day')
+  return rtf.format(Math.round(seconds / (30 * 86_400)), 'month')
+}

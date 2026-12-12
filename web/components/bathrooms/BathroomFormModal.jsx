@@ -162,8 +162,8 @@ export default function BathroomFormModal({ state, houses, onClose, onSaved, onE
         <FormError message={formError} />
 
         {editing ? (
-          <p className="text-sm text-[#a3a3a3]">
-            บ้าน: <span className="font-medium text-[#464255]">{editing.house.name}</span>
+          <p className="text-sm text-ink-subtle">
+            บ้าน: <span className="font-medium text-ink-muted">{editing.house.name}</span>
           </p>
         ) : (
           <Field id="bath-house" label="บ้าน" error={fieldErrors.houseId}>
@@ -220,12 +220,12 @@ export default function BathroomFormModal({ state, houses, onClose, onSaved, onE
           </Field>
         </div>
 
-        <fieldset className="space-y-4 rounded-[14px] border border-[#ebebeb] p-4">
-          <legend className="px-1 text-xs font-semibold text-[#464255]">
+        <fieldset className="space-y-4 rounded-xl border border-line p-4">
+          <legend className="px-1 text-xs font-semibold text-ink-muted">
             {editing ? 'อัปโหลด baseline ใหม่ (ไม่บังคับ)' : 'Baseline (ไม่บังคับ อัปโหลดภายหลังได้)'}
           </legend>
           {editing && (
-            <p className="text-xs text-[#a3a3a3]">
+            <p className="text-xs text-ink-subtle">
               {editing.currentBaseline
                 ? `baseline ปัจจุบันบันทึกเมื่อ ${formatDateTime(editing.currentBaseline.recordedAt)}`
                 : 'ห้องนี้ยังไม่มี baseline'}
@@ -242,7 +242,7 @@ export default function BathroomFormModal({ state, houses, onClose, onSaved, onE
               name="baseline"
               type="file"
               accept=".npy"
-              className="block w-full text-sm text-[#464255] file:mr-4 file:rounded-[10px] file:border-0 file:bg-[#00b074]/15 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-[#009663] hover:file:bg-[#00b074]/25"
+              className="block w-full text-sm text-ink-muted file:mr-4 file:rounded-[10px] file:border-0 file:bg-primary/15 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-primary-strong hover:file:bg-primary/25"
               aria-invalid={Boolean(fieldErrors.baseline)}
             />
           </Field>

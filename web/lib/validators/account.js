@@ -1,5 +1,6 @@
 // zod schemas for /api/accounts (WA-1, WA-3, WA-5)
 import { z } from 'zod'
+import { textSchema } from './common'
 
 // Same rule as the Better Auth username plugin, so every account can log in.
 // Stored lowercase.
@@ -18,7 +19,7 @@ const phoneSchema = z
 const baseAccount = {
   username: usernameSchema,
   password: z.string().min(8, 'รหัสผ่านอย่างน้อย 8 ตัวอักษร').max(128),
-  fullName: z.string().trim().min(1, 'กรุณากรอกชื่อ-นามสกุล').max(120),
+  fullName: textSchema('กรุณากรอกชื่อ-นามสกุล', 120),
   phone: phoneSchema,
   email: z.email('อีเมลไม่ถูกต้อง').transform((s) => s.toLowerCase()),
 }
@@ -30,7 +31,7 @@ export const createAccountSchema = z.discriminatedUnion('role', [
   z.object({
     role: z.literal('user'),
     ...baseAccount,
-    address: z.string().trim().min(1, 'กรุณากรอกที่อยู่').max(300),
+    address: textSchema('กรุณากรอกที่อยู่', 300),
   }),
 ])
 

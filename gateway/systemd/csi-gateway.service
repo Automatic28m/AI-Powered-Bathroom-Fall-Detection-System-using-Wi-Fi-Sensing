@@ -1,5 +1,5 @@
 [Unit]
-Description=FallWatch CSI Serial-to-UDP Gateway
+Description=FallSense CSI Serial-to-UDP Gateway
 After=network-online.target time-sync.target
 Wants=network-online.target time-sync.target
 

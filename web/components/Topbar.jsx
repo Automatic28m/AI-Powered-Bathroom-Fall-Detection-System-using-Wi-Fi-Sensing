@@ -1,62 +1,102 @@
 'use client'
 
-// Sedap-style top bar: live connection status + clock, alert counters, user greeting and logout
+// Top bar ("Glass Bathroom" theme): greeting with the Bangkok date and time, live
+// connection status, alarm sound on/off, desktop notifications, light/dark toggle,
+// new-fall bell and recalibration alert.
+// Logout lives at the bottom of the Sidebar.
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { AlertTriangle, Bell, LogOut, Menu } from 'lucide-react'
+import { AlertTriangle, Bell, BellRing, Menu, Volume2, VolumeX } from 'lucide-react'
 import { useFallAlerts } from '@/components/falls/FallAlertsProvider'
-import { authClient } from '@/lib/auth-client'
+import ThemeToggle from '@/components/ThemeToggle'
 import { apiRequest } from '@/lib/client-api'
+
+const ICON_BTN = 'icon-btn'
 
 /**
  * @param {{
  *   role: 'admin' | 'user',
  *   userName?: string,
- *   roleLabel?: string,
  *   onMenuOpen?: () => void,
  * }} props
  */
-export default function Topbar({ role, userName = 'ผู้ใช้งาน', roleLabel = 'Admin', onMenuOpen }) {
-  const router = useRouter()
-  const [signingOut, setSigningOut] = useState(false)
-  const { alerts, live } = useFallAlerts()
+export default function Topbar({ role, userName = 'ผู้ใช้งาน', onMenuOpen }) {
+  const { alerts, live, soundOn, toggleSound, notifyPermission, requestNotify } = useFallAlerts()
   const dueCount = useDueCalibrationCount(role === 'admin')
-
-  async function handleSignOut() {
-    setSigningOut(true)
-    await authClient.signOut()
-    router.replace('/login')
-    router.refresh()
-  }
+  const now = useNow()
 
   return (
-    <header className="flex flex-wrap items-center gap-4 pb-6">
+    <header className="flex flex-wrap items-center gap-3 pb-5 sm:gap-4">
       {/* Mobile menu toggle */}
       <button
         type="button"
         onClick={onMenuOpen}
-        className="flex size-11 items-center justify-center rounded-[14px] bg-white text-[#464255] shadow-[0_4px_8px_0_rgb(0_0_0/0.04)] lg:hidden"
+        className={`${ICON_BTN} text-ink-muted lg:hidden`}
         aria-label="เปิดเมนู"
       >
         <Menu className="size-5" />
       </button>
 
-      {/* Live status + clock. No global search: each list page has its own search box. */}
-      <LiveStatus live={live} />
+      {/* Greeting + Bangkok date/time. No global search: each list page has its own. */}
+      <div className="min-w-0">
+        <p
+          className="truncate text-xs font-medium text-ink-subtle sm:text-sm"
+          suppressHydrationWarning
+        >
+          {now ? formatNow(now) : ' '}
+        </p>
+        <p className="truncate font-brand text-lg font-bold tracking-tight text-ink sm:text-xl">
+          สวัสดี, {userName.split(' ')[0]}
+        </p>
+      </div>
 
       {/* Right actions */}
-      <div className="ml-auto flex items-center gap-3 sm:gap-5">
+      <div className="ml-auto flex items-center gap-2 sm:gap-3">
+        <LiveStatus live={live} />
+
+        {/* Desktop notifications: the browser asks once, so only show while undecided */}
+        {notifyPermission === 'default' && (
+          <button
+            type="button"
+            onClick={requestNotify}
+            className={`${ICON_BTN} hidden text-info sm:flex`}
+            aria-label="เปิดการแจ้งเตือนบนหน้าจอคอมพิวเตอร์"
+            title="เปิดการแจ้งเตือนบนหน้าจอ (เห็นได้แม้อยู่แท็บอื่น)"
+          >
+            <BellRing className="size-5" />
+            <span className="absolute -right-1 -top-1 size-2.5 rounded-full border-2 border-surface bg-info" />
+          </button>
+        )}
+
+        {/* Alarm sound on a new fall */}
+        <button
+          type="button"
+          onClick={toggleSound}
+          className={`${ICON_BTN} ${soundOn ? 'text-ink' : 'text-ink-subtle'}`}
+          aria-pressed={soundOn}
+          aria-label={soundOn ? 'ปิดเสียงเตือนการล้ม' : 'เปิดเสียงเตือนการล้ม'}
+          title={soundOn ? 'เสียงเตือนเปิดอยู่ (คลิกเพื่อปิด)' : 'เสียงเตือนปิดอยู่ (คลิกเพื่อเปิด)'}
+        >
+          {soundOn ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
+        </button>
+
+        <ThemeToggle />
+
         {/* New falls since this page opened (SSE) → fall history */}
         <Link
           href={role === 'admin' ? '/admin/falls' : '/home'}
-          className="relative flex size-11 items-center justify-center rounded-[14px] bg-[#ff5b5b]/15 text-[#ff5b5b] transition-colors hover:bg-[#ff5b5b]/25"
+          className={`${ICON_BTN} text-ink`}
           aria-label={`การล้มใหม่ ${alerts.length} รายการ`}
           title="การล้มใหม่"
         >
-          <Bell className="size-5" />
+          <Bell
+            className={`size-5 ${alerts.length > 0 ? 'origin-top animate-[mascot-wiggle_700ms_ease-in-out_2]' : ''}`}
+          />
           {alerts.length > 0 && (
-            <span className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full border-2 border-[#f3f2f7] bg-[#ff5b5b] text-[10px] font-bold text-white">
+            <span
+              key={alerts.length}
+              className="absolute -right-1.5 -top-1.5 flex size-5 animate-bump items-center justify-center rounded-full border-2 border-surface bg-danger text-[10px] font-bold text-on-danger"
+            >
               {alerts.length > 9 ? '9+' : alerts.length}
             </span>
           )}
@@ -66,43 +106,18 @@ export default function Topbar({ role, userName = 'ผู้ใช้งาน',
         {role === 'admin' && (
           <Link
             href="/admin/bathrooms"
-            className="relative hidden size-11 items-center justify-center rounded-[14px] bg-[#f7c604]/15 text-[#d6ab00] transition-colors hover:bg-[#f7c604]/25 sm:flex"
+            className={`${ICON_BTN} hidden text-warning-strong sm:flex`}
             aria-label={`ห้องน้ำที่ควรปรับเทียบใหม่ ${dueCount} ห้อง`}
             title="ห้องน้ำที่ควรปรับเทียบใหม่"
           >
             <AlertTriangle className="size-5" />
             {dueCount > 0 && (
-              <span className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full border-2 border-[#f3f2f7] bg-[#f7c604] text-[10px] font-bold text-white">
+              <span className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full border-2 border-surface bg-warning text-[10px] font-bold text-[#2a1d00]">
                 {dueCount > 9 ? '9+' : dueCount}
               </span>
             )}
           </Link>
         )}
-
-        <span className="hidden h-10 w-px bg-[#d0d6de] sm:block" aria-hidden="true" />
-
-        {/* User profile pill */}
-        <div className="flex items-center gap-3">
-          <div className="hidden text-right sm:block">
-            <p className="text-sm text-[#464255]">
-              สวัสดี, <span className="font-semibold">{userName}</span>
-            </p>
-            <p className="text-xs text-[#a3a3a3]">{roleLabel}</p>
-          </div>
-          <div className="flex size-11 items-center justify-center rounded-full bg-[#00b074] text-sm font-bold text-white shadow-sm">
-            {userName.slice(0, 1).toUpperCase()}
-          </div>
-          <button
-            type="button"
-            onClick={handleSignOut}
-            disabled={signingOut}
-            className="flex size-11 items-center justify-center rounded-[14px] border border-[#ebebeb] bg-white text-[#464255] transition-colors hover:bg-[#f3f2f7] disabled:opacity-50"
-            aria-label="ออกจากระบบ"
-            title="ออกจากระบบ"
-          >
-            <LogOut className="size-5" />
-          </button>
-        </div>
       </div>
     </header>
   )
@@ -128,47 +143,34 @@ function useDueCalibrationCount(enabled) {
 }
 
 /**
- * Whether new falls can reach this page right now, and the current Bangkok date
- * and time. "live" = this page's SSE stream is open AND the server is listening to
- * the database. It says nothing about the sensors (ESP32, gateway) or ai-service:
- * if they stop, no fall is written, and this still shows live.
+ * Whether new falls can reach this page right now. "live" = this page's SSE stream is
+ * open AND the server is listening to the database. It says nothing about the sensors
+ * (ESP32, gateway) or ai-service: if they stop, no fall is written, and this still shows live.
  * @param {{ live: boolean }} props
  */
 function LiveStatus({ live }) {
-  const now = useNow()
   return (
-    <div className="flex min-w-0 items-center gap-4">
-      <span
-        role="status"
-        className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ${
-          live ? 'bg-[#00b074]/15 text-[#009663]' : 'bg-[#f7c604]/15 text-[#d6ab00]'
-        }`}
-        title={
-          live
-            ? 'หน้านี้เชื่อมต่อกับเซิร์ฟเวอร์อยู่ จะเห็นการล้มใหม่ทันทีที่ระบบบันทึก (ไม่ได้บอกสถานะของเซนเซอร์)'
-            : 'หน้านี้ยังไม่ได้รับแจ้งเตือนสด จะไม่เห็นการล้มใหม่จนกว่าจะเชื่อมต่อได้ (ลองใหม่อัตโนมัติ)'
-        }
-      >
-        <span className="relative flex size-2">
-          {live && (
-            <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#00b074] opacity-60" />
-          )}
-          <span
-            className={`relative inline-flex size-2 rounded-full ${live ? 'bg-[#00b074]' : 'bg-[#f7c604]'}`}
-          />
-        </span>
-        <span className="hidden sm:inline">{live ? 'รับแจ้งเตือนสด' : 'กำลังเชื่อมต่อ…'}</span>
+    <span
+      role="status"
+      className={`glass inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-xs font-semibold shadow-card transition-colors sm:text-sm ${
+        live ? 'text-primary-strong' : 'text-warning-strong'
+      }`}
+      title={
+        live
+          ? 'หน้านี้เชื่อมต่อกับเซิร์ฟเวอร์อยู่ จะเห็นการล้มใหม่ทันทีที่ระบบบันทึก (ไม่ได้บอกสถานะของเซนเซอร์)'
+          : 'หน้านี้ยังไม่ได้รับแจ้งเตือนสด จะไม่เห็นการล้มใหม่จนกว่าจะเชื่อมต่อได้ (ลองใหม่อัตโนมัติ)'
+      }
+    >
+      <span className="relative flex size-2">
+        {live && (
+          <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" />
+        )}
+        <span
+          className={`relative inline-flex size-2 rounded-full ${live ? 'bg-primary' : 'bg-warning'}`}
+        />
       </span>
-      {now && (
-        <time
-          dateTime={now.toISOString()}
-          className="hidden truncate text-sm text-[#464255] md:block"
-          suppressHydrationWarning
-        >
-          {formatNow(now)}
-        </time>
-      )}
-    </div>
+      <span className="hidden md:inline">{live ? 'เชื่อมต่อสด' : 'กำลังเชื่อมต่อ…'}</span>
+    </span>
   )
 }
 

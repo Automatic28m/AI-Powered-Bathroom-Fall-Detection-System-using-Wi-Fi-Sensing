@@ -1,10 +1,10 @@
 // zod schemas for /api/houses (WA-6 to WA-8)
 import { z } from 'zod'
-import { hasAnyField, searchSchema } from './common'
+import { hasAnyField, searchSchema, textSchema } from './common'
 
 const houseFields = {
-  name: z.string().trim().min(1, 'กรุณากรอกชื่อบ้าน').max(120),
-  address: z.string().trim().min(1, 'กรุณากรอกที่อยู่').max(300),
+  name: textSchema('กรุณากรอกชื่อบ้าน', 120),
+  address: textSchema('กรุณากรอกที่อยู่', 300),
 }
 
 // WA-6: name + address. "Date added" is created_at, set by the database.

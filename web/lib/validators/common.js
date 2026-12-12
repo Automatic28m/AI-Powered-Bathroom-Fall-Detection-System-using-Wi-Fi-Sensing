@@ -7,6 +7,26 @@ export const idSchema = z.coerce
   .int('ต้องเป็นตัวเลข')
   .positive('ต้องเป็นตัวเลข')
 
+// Thai text sent from a terminal that is not UTF-8 (PowerShell, cmd, curl.exe)
+// arrives as "????" or "\uFFFD". The real letters are already lost by then,
+// so refuse it instead of saving a name nobody can read.
+const BROKEN_TEXT = /\?{2,}|\uFFFD/
+export const BROKEN_TEXT_MESSAGE = 'ข้อความมีอักขระเสีย (เช่น ????) อาจส่งมาไม่ใช่ UTF-8 กรุณากรอกใหม่'
+
+/**
+ * A required free-text field (a name or an address): trimmed, 1 to `max`
+ * characters, and not mangled by a wrong text encoding.
+ * @param {string} requiredMessage
+ * @param {number} max
+ */
+export const textSchema = (requiredMessage, max) =>
+  z
+    .string()
+    .trim()
+    .min(1, requiredMessage)
+    .max(max)
+    .refine((s) => !BROKEN_TEXT.test(s), { message: BROKEN_TEXT_MESSAGE })
+
 /** Optional free-text search box (?q=). */
 export const searchSchema = z.string().trim().max(100).optional()
 

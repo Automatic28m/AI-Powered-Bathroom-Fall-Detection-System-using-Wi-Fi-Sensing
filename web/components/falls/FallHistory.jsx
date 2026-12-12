@@ -53,14 +53,14 @@ export default function FallHistory() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-[#464255] sm:text-[2rem]">ประวัติการล้ม</h1>
-        <p className="mt-1 text-sm text-[#a3a3a3]">
+        <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">ประวัติการล้ม</h1>
+        <p className="mt-1 text-sm text-ink-subtle">
           เหตุการณ์การล้มทั้งหมดทุกบ้าน พร้อมวันเวลา ห้องน้ำ และภาพ DAPD Heatmap
         </p>
       </div>
 
       <div className="sedap-card p-0">
-        <div className="grid gap-3 border-b border-[#ebebeb] p-4 sm:grid-cols-2 sm:p-6 xl:grid-cols-[12rem_12rem_1fr]">
+        <div className="grid gap-3 border-b border-line p-4 sm:grid-cols-2 sm:p-6 xl:grid-cols-[12rem_12rem_1fr]">
           <select
             value={houseId}
             onChange={(e) => {
@@ -81,7 +81,7 @@ export default function FallHistory() {
           <select
             value={bathroomId}
             onChange={onFilter(setBathroomId)}
-            className="sedap-input disabled:bg-[#f3f2f7]"
+            className="sedap-input disabled:bg-subtle"
             aria-label="กรองตามห้องน้ำ"
             disabled={!houseId}
             title={houseId ? undefined : 'เลือกบ้านก่อน'}
@@ -102,7 +102,7 @@ export default function FallHistory() {
               className="sedap-input w-auto flex-1"
               aria-label="ตั้งแต่วันที่"
             />
-            <span className="text-sm text-[#a3a3a3]">ถึง</span>
+            <span className="text-sm text-ink-subtle">ถึง</span>
             <input
               type="date"
               value={to}

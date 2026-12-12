@@ -2,7 +2,7 @@
 import AccountsManager from '@/components/accounts/AccountsManager'
 import { requirePageRole } from '@/lib/session'
 
-export const metadata = { title: 'บัญชีผู้ใช้งาน — FallWatch.' }
+export const metadata = { title: 'บัญชีผู้ใช้งาน — FallSense' }
 
 export default async function AccountsPage() {
   const user = await requirePageRole('admin')

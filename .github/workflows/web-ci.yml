@@ -1,0 +1,128 @@
+# CI for the web app (web/): lint, format, production build, then the end-to-end test
+# (tests/e2e.mjs) against a real PostgreSQL. Runs on every PR and on pushes to
+# develop/main that touch web/ or this file.
+name: Web CI
+
+on:
+  push:
+    branches: [develop, main]
+    paths: ["web/**", ".github/workflows/web-ci.yml"]
+  pull_request:
+    paths: ["web/**", ".github/workflows/web-ci.yml"]
+  workflow_dispatch:
+
+# A newer push to the same branch cancels the older run
+concurrency:
+  group: web-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: web
+
+env:
+  NODE_VERSION: "20"
+  NEXT_TELEMETRY_DISABLED: "1"
+  # CI-only values. Nothing here is a real secret: the database lives only inside the job.
+  DATABASE_URL: postgresql://user:password@localhost:5432/fallwatch
+  BETTER_AUTH_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
+  NEXT_PUBLIC_APP_URL: http://localhost:3000
+  DATA_DIR: ./data
+
+jobs:
+  check:
+    name: Lint, format and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+
+      - name: Validate Prisma schema
+        run: npx prisma validate
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Prettier
+        run: npx prettier --check .
+
+      - name: Build
+        run: npm run build
+
+  e2e:
+    name: End-to-end test
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: user
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: fallwatch
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U user -d fallwatch"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      SEED_ADMIN_USERNAME: admin
+      SEED_ADMIN_PASSWORD: ci-admin-password-123
+      SEED_ADMIN_EMAIL: admin@ci.local
+      SEED_ADMIN_FULL_NAME: ผู้ดูแลระบบ CI
+      SEED_ADMIN_PHONE: "0800000000"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+
+      # The test and seed scripts read web/.env (node --env-file=.env)
+      - name: Write .env
+        run: |
+          {
+            echo "DATABASE_URL=$DATABASE_URL"
+            echo "BETTER_AUTH_SECRET=$BETTER_AUTH_SECRET"
+            echo "NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL"
+            echo "DATA_DIR=$DATA_DIR"
+          } > .env
+          mkdir -p data
+
+      - name: Migrate and seed the database
+        run: |
+          npx prisma migrate deploy
+          npx prisma db seed
+          npm run db:seed:test
+
+      - name: Build
+        run: npm run build
+
+      - name: Start the app
+        run: |
+          npm start > app.log 2>&1 &
+          npx --yes wait-on@8 --timeout 60000 http-get://localhost:3000/login
+
+      - name: Run the end-to-end test
+        run: npm run test:e2e
+
+      - name: App log
+        if: failure()
+        run: tail -n 200 app.log

@@ -1,7 +1,7 @@
-// Root layout — "Midnight Sidebar" theme (light + dark) with IBM Plex Sans Thai + Space Grotesk
-// See docs/DesignSystem.md §3
+// Root layout — "Glass Bathroom" theme (light + dark): Wix Madefor Display for Latin
+// letters and numbers, IBM Plex Sans Thai for Thai. See docs/DesignSystem.md §3
 
-import { IBM_Plex_Sans_Thai, Space_Grotesk } from 'next/font/google'
+import { IBM_Plex_Sans_Thai, Wix_Madefor_Display } from 'next/font/google'
 import { THEME_INIT_SCRIPT } from '@/lib/theme'
 import './globals.css'
 
@@ -11,10 +11,10 @@ const plexThai = IBM_Plex_Sans_Thai({
   variable: '--font-plex-thai',
 })
 
-const grotesk = Space_Grotesk({
+const wix = Wix_Madefor_Display({
   subsets: ['latin'],
-  weight: ['500', '700'],
-  variable: '--font-grotesk',
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-wix',
 })
 
 /** @type {import('next').Metadata} */
@@ -28,8 +28,8 @@ export const metadata = {
  */
 export default function RootLayout({ children }) {
   return (
-    // suppressHydrationWarning: THEME_INIT_SCRIPT adds the "dark" class before React loads
-    <html lang="th" className={`${plexThai.variable} ${grotesk.variable}`} suppressHydrationWarning>
+    // suppressHydrationWarning: THEME_INIT_SCRIPT adds the "dark" class (and data-rail) before React loads
+    <html lang="th" className={`${plexThai.variable} ${wix.variable}`} suppressHydrationWarning>
       <head>
         {/* Sets light/dark before the first paint, so the page never flashes the wrong theme */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />

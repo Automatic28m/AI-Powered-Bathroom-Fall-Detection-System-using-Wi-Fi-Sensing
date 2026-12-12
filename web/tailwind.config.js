@@ -12,8 +12,9 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['var(--font-plex-thai)', 'system-ui', 'sans-serif'],
-        brand: ['var(--font-grotesk)', 'var(--font-plex-thai)', 'sans-serif'],
+        // Wix Madefor Display has no Thai letters, so Thai text falls through to IBM Plex Sans Thai
+        sans: ['var(--font-wix)', 'var(--font-plex-thai)', 'system-ui', 'sans-serif'],
+        brand: ['var(--font-wix)', 'var(--font-plex-thai)', 'sans-serif'],
       },
       colors: {
         page: v('page'),
@@ -21,24 +22,23 @@ module.exports = {
         subtle: v('subtle'),
         line: { DEFAULT: v('line'), strong: v('line-strong') },
         ink: { DEFAULT: v('ink'), muted: v('ink-muted'), subtle: v('ink-subtle') },
+        // primary = "ok / normal" (teal green): calibration ok, live, success
         primary: { DEFAULT: v('primary'), strong: v('primary-strong') },
+        // accent = brand lavender: active menu, switches, focus rings, links
+        accent: { DEFAULT: v('accent'), strong: v('accent-strong') },
         danger: { DEFAULT: v('danger'), strong: v('danger-strong') },
         warning: { DEFAULT: v('warning'), strong: v('warning-strong') },
         info: v('info'),
         secondary: v('secondary'),
-        // Sidebar: dark navy in both modes (A2 "Midnight Sidebar")
-        nav: {
-          DEFAULT: v('nav'),
-          hover: v('nav-hover'),
-          text: v('nav-text'),
-          muted: v('nav-muted'),
-        },
+        // Text on a filled danger / ink button: white in light mode, dark in dark mode
+        'on-danger': v('on-danger'),
       },
       borderRadius: {
-        card: '16px',
+        card: '22px',
       },
       boxShadow: {
-        card: '0 1px 2px 0 rgb(15 27 43 / 0.06)',
+        card: '0 1px 0 0 rgb(255 255 255 / 0.5) inset, 0 12px 32px -14px rgb(30 28 70 / 0.22)',
+        pop: '0 24px 60px -20px rgb(30 28 70 / 0.35)',
       },
       keyframes: {
         'toast-in': {
@@ -46,10 +46,25 @@ module.exports = {
           to: { opacity: '1', transform: 'translateY(0)' },
         },
         'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },
+        'rise-in': {
+          from: { opacity: '0', transform: 'translateY(14px)' },
+          to: { opacity: '1', transform: 'none' },
+        },
+        'pop-in': {
+          from: { opacity: '0', transform: 'translateY(10px) scale(0.97)' },
+          to: { opacity: '1', transform: 'none' },
+        },
+        bump: {
+          '0%,100%': { transform: 'scale(1)' },
+          '40%': { transform: 'scale(1.25)' },
+        },
       },
       animation: {
         'toast-in': 'toast-in 200ms ease-out',
         'fade-in': 'fade-in 150ms ease-out',
+        'rise-in': 'rise-in 520ms cubic-bezier(.2,.8,.2,1) both',
+        'pop-in': 'pop-in 260ms cubic-bezier(.2,.8,.2,1) both',
+        bump: 'bump 420ms ease-out',
       },
     },
   },

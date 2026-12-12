@@ -195,7 +195,7 @@ export default function WatcherFormModal({ state, onClose, onSaved }) {
                         type="checkbox"
                         checked={checked.has(b.id)}
                         onChange={() => toggle(b.id)}
-                        className="size-4 accent-primary"
+                        className="size-4 accent-accent"
                       />
                       {b.name}
                     </label>

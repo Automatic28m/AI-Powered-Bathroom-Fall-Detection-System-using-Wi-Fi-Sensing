@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+<!-- FallSense background: a calm bathroom (dark). Placeholder art, replace with a photo if you like:
+     see the scene-image variable in web/app/globals.css -->
+<defs>
+ <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#171b35"/><stop offset="1" stop-color="#10172b"/></linearGradient>
+ <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1134"/><stop offset="1" stop-color="#2b1f5e"/></linearGradient>
+ <radialGradient id="glow"><stop offset="0" stop-color="#eceaff" stop-opacity=".95"/><stop offset="1" stop-color="#eceaff" stop-opacity="0"/></radialGradient>
+ <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9b8ff" stop-opacity="0.07"/><stop offset="1" stop-color="#a9b8ff" stop-opacity="0"/></linearGradient>
+ <linearGradient id="floorG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#121528"/><stop offset="1" stop-color="#1c2039"/></linearGradient>
+ <pattern id="tiles" width="80" height="80" patternUnits="userSpaceOnUse"><path d="M80 0H0V80" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="3"/></pattern>
+ <pattern id="floorT" width="140" height="70" patternUnits="userSpaceOnUse"><path d="M140 0H0V70" fill="none" stroke="#1c2039" stroke-width="2.5"/></pattern>
+</defs>
+<rect width="1600" height="1000" fill="url(#wall)"/>
+<rect width="1600" height="690" fill="url(#tiles)"/>
+<rect y="676" width="1600" height="18" fill="#232848"/>
+<rect y="694" width="1600" height="306" fill="url(#floorG)"/>
+<rect y="694" width="1600" height="306" fill="url(#floorT)" opacity=".7"/>
+
+<!-- window -->
+<rect x="1060" y="110" width="350" height="380" rx="26" fill="#2b3053"/>
+<rect x="1080" y="130" width="310" height="340" rx="16" fill="url(#sky)"/>
+<circle cx="1110" cy="170" r="2.4" fill="#fff" opacity=".8"/><circle cx="1180" cy="230" r="1.6" fill="#fff" opacity=".8"/><circle cx="1250" cy="150" r="1.6" fill="#fff" opacity=".8"/><circle cx="1330" cy="210" r="2.4" fill="#fff" opacity=".8"/><circle cx="1150" cy="330" r="1.6" fill="#fff" opacity=".8"/><circle cx="1290" cy="300" r="1.6" fill="#fff" opacity=".8"/><circle cx="1360" cy="380" r="2.4" fill="#fff" opacity=".8"/><circle cx="1210" cy="410" r="1.6" fill="#fff" opacity=".8"/>
+<circle cx="1300" cy="220" r="120" fill="url(#glow)"/>
+<circle cx="1300" cy="220" r="34" fill="#eceaff"/>
+<circle cx="1315" cy="210" r="30" fill="#0d1134" opacity=".9"/>
+<path d="M1080 400q80-40 160-10t150-20V470H1080z" fill="#2f6b5f" opacity=".35"/>
+<rect x="1229" y="130" width="12" height="340" fill="#2b3053"/>
+<rect x="1080" y="294" width="310" height="12" fill="#2b3053"/>
+<rect x="1040" y="484" width="390" height="22" rx="11" fill="#232848"/>
+<polygon points="1080,500 1390,500 1250,1000 760,1000" fill="url(#beam)"/>
+
+<!-- shower rail + curtain -->
+<rect x="50" y="140" width="580" height="10" rx="5" fill="#4c5076"/>
+<path d="M330 150v70" stroke="#4c5076" stroke-width="10" stroke-linecap="round"/>
+<path d="M300 220h60l-8 22h-44z" fill="#4c5076"/>
+<g fill="#4c5076"><circle cx="70" cy="160" r="7" fill="none" stroke="#4c5076" stroke-width="3"/><circle cx="92" cy="160" r="7" fill="none" stroke="#4c5076" stroke-width="3"/><circle cx="114" cy="160" r="7" fill="none" stroke="#4c5076" stroke-width="3"/><circle cx="136" cy="160" r="7" fill="none" stroke="#4c5076" stroke-width="3"/><circle cx="158" cy="160" r="7" fill="none" stroke="#4c5076" stroke-width="3"/><circle cx="180" cy="160" r="7" fill="none" stroke="#4c5076" stroke-width="3"/><circle cx="202" cy="160" r="7" fill="none" stroke="#4c5076" stroke-width="3"/><circle cx="224" cy="160" r="7" fill="none" stroke="#4c5076" stroke-width="3"/></g>
+<path d="M60 165h175c-10 120 18 260 -6 400H60z" fill="#30295f"/>
+<path d="M90 165c-6 140 8 260 -2 400M130 165c-8 140 10 260 0 400M175 165c-8 140 12 260 2 400" stroke="#251f4f" stroke-width="10" fill="none" stroke-linecap="round" opacity=".7"/>
+
+<!-- bathtub -->
+<rect x="70" y="548" width="520" height="26" rx="13" fill="#252a48"/>
+<path d="M90 570h480v70a90 90 0 0 1-90 90H180a90 90 0 0 1-90-90z" fill="#252a48"/>
+<path d="M90 610h480v30a90 90 0 0 1-90 90H180a90 90 0 0 1-90-90z" fill="#1b1f3a" opacity=".6"/>
+<path d="M150 725l-14 40h22l12-30zM510 725l14 40h-22l-12-30z" fill="#4c5076"/>
+<g transform="translate(470 512)"><ellipse cx="22" cy="30" rx="24" ry="14" fill="#c9a24a"/><circle cx="12" cy="12" r="13" fill="#c9a24a"/><path d="M-2 12l-10 3 10 4z" fill="#b8703c"/><circle cx="9" cy="9" r="2.4" fill="#2b2540"/></g>
+
+<!-- bath mat -->
+<rect x="210" y="820" width="290" height="52" rx="26" fill="#1b3341"/>
+<path d="M240 846h230" stroke="#ffffff" stroke-opacity="0.05" stroke-width="4" stroke-dasharray="2 14" stroke-linecap="round"/>
+
+<!-- mirror + vanity -->
+<ellipse cx="720" cy="290" rx="108" ry="138" fill="#3b3571"/>
+<ellipse cx="720" cy="290" rx="92" ry="122" fill="#1d2444"/>
+<path d="M670 220l40-40M668 262l70-70" stroke="#fff" stroke-opacity=".55" stroke-width="10" stroke-linecap="round"/>
+<rect x="600" y="470" width="240" height="22" rx="11" fill="#181c35"/>
+<path d="M660 470c0 34 120 34 120 0" fill="#2a2f50"/>
+<path d="M720 470v-34h26" stroke="#4c5076" stroke-width="9" fill="none" stroke-linecap="round"/>
+<rect x="615" y="492" width="210" height="184" rx="16" fill="#1f2441"/>
+<path d="M720 505v156" stroke="#181c35" stroke-width="4"/>
+<circle cx="704" cy="585" r="6" fill="#4c5076"/><circle cx="736" cy="585" r="6" fill="#4c5076"/>
+
+<!-- towel -->
+<rect x="880" y="330" width="120" height="10" rx="5" fill="#4c5076"/>
+<path d="M895 336h90v170a14 14 0 0 1-14 14h-62a14 14 0 0 1-14-14z" fill="#1f4b57"/>
+<path d="M895 470h90" stroke="#173b45" stroke-width="10"/>
+
+<!-- Wi-Fi sensors: Tx above the towel, Rx by the tub -->
+<g transform="translate(905 220)"><rect width="70" height="44" rx="12" fill="#2a2f50" stroke="#4c5076" stroke-width="3"/><circle cx="54" cy="22" r="5" fill="#63d6bf"/>
+ <path d="M14 -14a32 32 0 0 1 42 0M22 -4a18 18 0 0 1 26 0" fill="none" stroke="#a996ff" stroke-width="5" stroke-linecap="round" opacity=".7"/></g>
+<g transform="translate(420 440)"><rect width="62" height="40" rx="11" fill="#2a2f50" stroke="#4c5076" stroke-width="3"/><circle cx="47" cy="20" r="4.5" fill="#63d6bf"/>
+ <path d="M70 6a28 28 0 0 1 0 28M80 -4a42 42 0 0 1 0 48" fill="none" stroke="#a996ff" stroke-width="5" stroke-linecap="round" opacity=".55"/></g>
+
+<!-- plant -->
+<g transform="translate(1440 700)">
+ <path d="M60 60C10 20 0-60 30-110M60 60c40-50 80-90 70-170M60 60c-20-60-70-80-110-80M60 60c10-80 60-120 100-110" stroke="#23544a" stroke-width="6" fill="none" stroke-linecap="round"/>
+ <ellipse cx="30" cy="-110" rx="22" ry="44" fill="#2f6b5f" transform="rotate(-15 30 -110)"/>
+ <ellipse cx="130" cy="-110" rx="22" ry="48" fill="#2f6b5f" transform="rotate(20 130 -110)"/>
+ <ellipse cx="-50" cy="-20" rx="20" ry="42" fill="#23544a" transform="rotate(-60 -50 -20)"/>
+ <ellipse cx="160" cy="-50" rx="20" ry="40" fill="#23544a" transform="rotate(55 160 -50)"/>
+ <path d="M10 50h100l-14 120H24z" fill="#573e47"/>
+</g>
+</svg>

@@ -1,6 +1,6 @@
 'use client'
 
-// Top bar ("Midnight Sidebar" theme): greeting with the Bangkok date and time, live
+// Top bar ("Glass Bathroom" theme): greeting with the Bangkok date and time, live
 // connection status, alarm sound on/off, desktop notifications, light/dark toggle,
 // new-fall bell and recalibration alert.
 // Logout lives at the bottom of the Sidebar.
@@ -11,8 +11,7 @@ import { useFallAlerts } from '@/components/falls/FallAlertsProvider'
 import ThemeToggle from '@/components/ThemeToggle'
 import { apiRequest } from '@/lib/client-api'
 
-const ICON_BTN =
-  'relative flex size-11 items-center justify-center rounded-xl border border-line bg-surface shadow-card transition-colors hover:bg-subtle'
+const ICON_BTN = 'icon-btn'
 
 /**
  * @param {{
@@ -27,7 +26,7 @@ export default function Topbar({ role, userName = 'ผู้ใช้งาน',
   const now = useNow()
 
   return (
-    <header className="flex flex-wrap items-center gap-4 pb-6">
+    <header className="flex flex-wrap items-center gap-3 pb-5 sm:gap-4">
       {/* Mobile menu toggle */}
       <button
         type="button"
@@ -40,10 +39,13 @@ export default function Topbar({ role, userName = 'ผู้ใช้งาน',
 
       {/* Greeting + Bangkok date/time. No global search: each list page has its own. */}
       <div className="min-w-0">
-        <p className="truncate text-xs text-ink-subtle sm:text-sm" suppressHydrationWarning>
+        <p
+          className="truncate text-xs font-medium text-ink-subtle sm:text-sm"
+          suppressHydrationWarning
+        >
           {now ? formatNow(now) : ' '}
         </p>
-        <p className="truncate text-lg font-semibold text-ink sm:text-xl">
+        <p className="truncate font-brand text-lg font-bold tracking-tight text-ink sm:text-xl">
           สวัสดี, {userName.split(' ')[0]}
         </p>
       </div>
@@ -62,7 +64,7 @@ export default function Topbar({ role, userName = 'ผู้ใช้งาน',
             title="เปิดการแจ้งเตือนบนหน้าจอ (เห็นได้แม้อยู่แท็บอื่น)"
           >
             <BellRing className="size-5" />
-            <span className="absolute -right-1 -top-1 size-2.5 rounded-full border-2 border-page bg-info" />
+            <span className="absolute -right-1 -top-1 size-2.5 rounded-full border-2 border-surface bg-info" />
           </button>
         )}
 
@@ -87,9 +89,14 @@ export default function Topbar({ role, userName = 'ผู้ใช้งาน',
           aria-label={`การล้มใหม่ ${alerts.length} รายการ`}
           title="การล้มใหม่"
         >
-          <Bell className="size-5" />
+          <Bell
+            className={`size-5 ${alerts.length > 0 ? 'origin-top animate-[mascot-wiggle_700ms_ease-in-out_2]' : ''}`}
+          />
           {alerts.length > 0 && (
-            <span className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full border-2 border-page bg-danger text-[10px] font-bold text-white">
+            <span
+              key={alerts.length}
+              className="absolute -right-1.5 -top-1.5 flex size-5 animate-bump items-center justify-center rounded-full border-2 border-surface bg-danger text-[10px] font-bold text-on-danger"
+            >
               {alerts.length > 9 ? '9+' : alerts.length}
             </span>
           )}
@@ -105,7 +112,7 @@ export default function Topbar({ role, userName = 'ผู้ใช้งาน',
           >
             <AlertTriangle className="size-5" />
             {dueCount > 0 && (
-              <span className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full border-2 border-page bg-warning text-[10px] font-bold text-nav">
+              <span className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full border-2 border-surface bg-warning text-[10px] font-bold text-[#2a1d00]">
                 {dueCount > 9 ? '9+' : dueCount}
               </span>
             )}
@@ -145,7 +152,7 @@ function LiveStatus({ live }) {
   return (
     <span
       role="status"
-      className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-xs font-semibold shadow-card sm:text-sm ${
+      className={`glass inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-xs font-semibold shadow-card transition-colors sm:text-sm ${
         live ? 'text-primary-strong' : 'text-warning-strong'
       }`}
       title={

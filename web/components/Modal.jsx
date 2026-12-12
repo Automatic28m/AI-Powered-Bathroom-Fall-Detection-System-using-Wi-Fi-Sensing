@@ -3,6 +3,7 @@
 // Sedap-style modal: dimmed backdrop + white card. Closes on Escape or backdrop click.
 import { useEffect } from 'react'
 import { X } from 'lucide-react'
+import Portal from '@/components/Portal'
 
 /**
  * @param {{
@@ -25,27 +26,33 @@ export default function Modal({ open, title, onClose, children, maxWidth = 'max-
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto p-4 sm:items-center">
-      <div className="fixed inset-0 bg-black/40" onClick={onClose} aria-hidden="true" />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className={`sedap-card relative w-full ${maxWidth} p-6 sm:p-8`}
-      >
-        <div className="mb-6 flex items-start justify-between gap-4">
-          <h2 className="text-xl font-semibold text-ink">{title}</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-ink-subtle hover:bg-subtle hover:text-ink-muted"
-            aria-label="ปิด"
-          >
-            <X className="size-5" />
-          </button>
+    <Portal>
+      <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto p-4 sm:items-center">
+        <div
+          className="fixed inset-0 animate-fade-in bg-[#16142a]/35 backdrop-blur-sm"
+          onClick={onClose}
+          aria-hidden="true"
+        />
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          className={`sedap-card relative w-full ${maxWidth} animate-pop-in p-6 shadow-pop sm:p-8`}
+        >
+          <div className="mb-6 flex items-start justify-between gap-4">
+            <h2 className="text-xl font-semibold text-ink">{title}</h2>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full p-1.5 text-ink-subtle transition-transform hover:rotate-90 hover:bg-subtle hover:text-ink-muted"
+              aria-label="ปิด"
+            >
+              <X className="size-5" />
+            </button>
+          </div>
+          {children}
         </div>
-        {children}
       </div>
-    </div>
+    </Portal>
   )
 }

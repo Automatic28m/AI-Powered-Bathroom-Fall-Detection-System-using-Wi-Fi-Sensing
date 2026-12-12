@@ -144,7 +144,7 @@ export default function AccountsManager({ currentUserId }) {
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-ink sm:text-3xl">จัดการบัญชีผู้ใช้งาน</h1>
+          <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">จัดการบัญชีผู้ใช้งาน</h1>
           <p className="mt-1 text-sm text-ink-subtle">
             เพิ่มบัญชีผู้ดูแลระบบและผู้ใช้งาน เปิดหรือปิดการใช้งานบัญชี
           </p>
@@ -272,7 +272,7 @@ export default function AccountsManager({ currentUserId }) {
                         >
                           <span
                             className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${
-                              a.isActive ? 'bg-primary' : 'bg-line-strong'
+                              a.isActive ? 'bg-accent' : 'bg-line-strong'
                             }`}
                           >
                             <span

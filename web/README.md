@@ -9,21 +9,21 @@ ESP32 Tx ~~Wi-Fi~~> ESP32 Rx ─serial─> Pi gateway ─UDP─> AI service (DAP
 ```
 
 **Owner:** พลกฤต สมทรง · **Team:** พัลลภ บุญเหลือ (AI, deployment), ศักดา เบ้าคำ (IoT) · **Advisors:** ดร.พชร ศรีมุกข์, ดร.อนุรักษ์ พรหมโคตร
-Docs: [`PRD`](../docs/PRD.md) · [`Design`](../docs/Design.md) · [`Schedule`](../docs/Schedule.md) · [`GIT_FLOW`](../docs/GIT_FLOW.md) · [`CONVENTIONS`](../docs/CONVENTIONS.md) · [`DesignSystem`](../docs/DesignSystem.md) · [`Wireframes`](../docs/Wireframes.md) · [`ScopeChecklist`](../docs/ScopeChecklist.md) · [**System overview (PDF, Thai)**](../docs/reports/Web_System_Overview.pdf)
+Docs: [`PRD`](../docs/PRD.md) · [`Design`](../docs/Design.md) · [`Schedule`](../docs/Schedule.md) · [`GIT_FLOW`](../docs/GIT_FLOW.md) · [`CONVENTIONS`](../docs/CONVENTIONS.md) · [`DesignSystem`](../docs/DesignSystem.md) · [`Wireframes`](../docs/Wireframes.md) · [`ScopeChecklist`](../docs/ScopeChecklist.md)
 
 ## Status (2026-12-10)
 
-| Week    | Task (Schedule.md §2, พลกฤต)                                                   | Status                                                                     |
-| ------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| W1–W2   | `GIT_FLOW.md`, `CONVENTIONS.md`, repo setup, `DesignSystem.md`, wireframes     | ✅ Done; product renamed **FallWatch → FallSense** (2026-12-10)            |
-| W2–W3   | Prisma schema + migrations → M2                                                | ✅ Done. `0002` + `0003` wait for review by พัลลภ, then M2 is frozen        |
-| W3–W7   | Login, roles, accounts, houses, bathrooms, baselines, watchers (WA-1 to WA-15) | ✅ Done. M5 once the PR is merged                                          |
-| W8–W10  | Fall dashboard, history, chart, heatmap, SSE live updates (WA-16)              | ✅ Done on fake fall data; per-bathroom status cards, alarm sound added    |
-| W9–W10  | User pages (WU-1 to WU-4)                                                      | ✅ Done (`7ae4272`)                                                        |
-| W10     | Audit log page (WA-17)                                                         | ✅ Done                                                                    |
-| W10–W11 | Test plan + web testing                                                        | 🟡 `npm run test:e2e`: 113 checks (re-run pending); test plan not written  |
-| W1–W15  | Report chapters                                                                | 🟡 Chapter 1 done; chapter 2 overdue; chapters 3–5 to do                   |
-| W13–W15 | Slides                                                                         | ⬜ Not due yet                                                             |
+| Week    | Task (Schedule.md §2, พลกฤต)                                                   | Status                                                                  |
+| ------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| W1–W2   | `GIT_FLOW.md`, `CONVENTIONS.md`, repo setup, `DesignSystem.md`, wireframes     | ✅ Done; product renamed **FallWatch → FallSense** (2026-12-10)         |
+| W2–W3   | Prisma schema + migrations → M2                                                | ✅ Done. `0002` + `0003` wait for review by พัลลภ, then M2 is frozen     |
+| W3–W7   | Login, roles, accounts, houses, bathrooms, baselines, watchers (WA-1 to WA-15) | ✅ Done. M5 once the PR is merged                                       |
+| W8–W10  | Fall dashboard, history, chart, heatmap, SSE live updates (WA-16)              | ✅ Done on fake fall data; status cards, alarm sound, 7/14/30-day chart |
+| W9–W10  | User pages (WU-1 to WU-4)                                                      | ✅ Done (`7ae4272`)                                                     |
+| W10     | Audit log page (WA-17)                                                         | ✅ Done                                                                 |
+| W10–W11 | Test plan + web testing                                                        | 🟡 `npm run test:e2e`: 113/113 pass (2026-12-12); test plan not written |
+| W1–W15  | Report chapters                                                                | 🟡 Chapter 1 done; chapter 2 overdue; chapters 3–5 to do                |
+| W13–W15 | Slides                                                                         | ⬜ Not due yet                                                          |
 
 Every web requirement in the PRD is built on `docs/web-design-system`. Fall data is fake until ai-service
 writes real `fall_events` ([Fake falls](#fake-falls-for-testing)); the web needs no change then. Emails (WU-5) come from ai-service.
@@ -48,15 +48,15 @@ relative `heatmap_path`, the `result` JSON, `alerts_enabled` and `NOTIFY baselin
 Next.js 15.5 (App Router, JavaScript + JSDoc) · Better Auth 1.7 · Prisma 6.19 + PostgreSQL 16 · zod 4 ·
 Tailwind CSS (light/dark theme, [`DesignSystem.md`](../docs/DesignSystem.md)) · Recharts · SSE over PostgreSQL `LISTEN/NOTIFY` (`pg`)
 
-| Folder        | What                                                                                 |
-| ------------- | ------------------------------------------------------------------------------------ |
-| `app/admin/`  | Admin pages: dashboard, falls, accounts, houses, bathrooms, watchers, audit-log      |
-| `app/home/`   | User pages: my house, alerts                                                         |
-| `app/api/`    | JSON API (Design.md §6.2) + `events/stream` (SSE). Every route checks login and role |
+| Folder        | What                                                                                                  |
+| ------------- | ----------------------------------------------------------------------------------------------------- |
+| `app/admin/`  | Admin pages: dashboard, falls, accounts, houses, bathrooms, watchers, audit-log                       |
+| `app/home/`   | User pages: my house, alerts                                                                          |
+| `app/api/`    | JSON API (Design.md §6.2) + `events/stream` (SSE). Every route checks login and role                  |
 | `components/` | UI; `falls/` holds the SSE provider, alert banner, dashboard, bathroom status cards and heatmap modal |
-| `lib/`        | Auth, session, API helpers, audit, validators (zod), fall stream, alert sound/notifications |
-| `prisma/`     | `schema.prisma`, migrations, seeds and test-data scripts                             |
-| `tests/`      | `e2e.mjs`, the end-to-end test (`npm run test:e2e`)                                  |
+| `lib/`        | Auth, session, API helpers, audit, validators (zod), fall stream, alert sound/notifications           |
+| `prisma/`     | `schema.prisma`, migrations, seeds and test-data scripts                                              |
+| `tests/`      | `e2e.mjs`, the end-to-end test (`npm run test:e2e`)                                                   |
 
 ## How to run
 

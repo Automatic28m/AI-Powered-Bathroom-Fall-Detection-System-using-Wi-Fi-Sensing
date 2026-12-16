@@ -27,6 +27,20 @@ so the results compare directly with variant A. B and C change the fall takes, D
 Normal takes: A, B and C use the windows at 1.5, 2.0 and 2.5 s. D cuts the whole clip (1.0, 2.0 ... 7.0 s)
 and draws 3 of those 7 windows for each take every epoch, so an epoch is as large as in A.
 
+Parameter experiments on variant D (`--exp`), one change each:
+
+| Exp | Change |
+|---|---|
+| E0 | none (baseline) |
+| E1 | stem and layer1-3 are never unfrozen |
+| E2 | learning rate 3e-5 |
+| E3 | AdamW, weight decay 1e-2 |
+| E4 | dropout 0.5 before the fc layer |
+| E5 | 5 windows per normal take per epoch |
+
+`run_experiments.bat` runs all of them (seeds 42 43 44), then `compare_experiments.py` compares them on the
+validation set. Choose on validation; look at the test numbers only for the chosen setting.
+
 Every run also writes `long_normal.json`: how many windows over the whole length of the held-back normal
 clips raise an alarm.
 

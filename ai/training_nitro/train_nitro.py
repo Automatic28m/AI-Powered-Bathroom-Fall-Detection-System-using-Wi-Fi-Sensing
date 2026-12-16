@@ -6,6 +6,7 @@ One person held out:     python train_nitro.py --holdout p03
 For the log:             python train_nitro.py --run-id RUN-004 --dataset-id DS-004 --env-id ENV-04
 Window variants:         python train_nitro.py --variant B   (or: train_b.py / train_c.py / train_d.py)
 Quick check of the setup: python train_nitro.py --smoke
+Parameter experiments:    python train_nitro.py --exp E1 --seeds 42 43 44   (see EXPERIMENTS)
 
 Steps: read every take of the original datasets (v1 and v2) -> filter and subtract the
 empty-room baseline -> cut 3 s windows -> DAPD images (cached) -> train -> evaluate.
@@ -96,6 +97,16 @@ COLOR_MAX = 0.266  # DAPD peak for a constant signal, fixed colour scale
 RECALL_TARGET = 0.95  # validation recall wanted when choosing the alarm threshold
 FROZEN = ["stem", "layer1", "layer2", "layer3"]
 
+# Parameter experiments on top of variant D (RUN-008). Each changes one thing against E0.
+EXPERIMENTS = {
+    "E0": {},  # baseline: variant D unchanged
+    "E1": {"unfreeze_epoch": None},  # stem and layer1-3 stay frozen for the whole run
+    "E2": {"lr": 3e-5},
+    "E3": {"optimizer": "AdamW", "weight_decay": 1e-2},
+    "E4": {"dropout": 0.5},  # before the fc layer
+    "E5": {"normal_per_epoch": 5},  # windows drawn per normal take per epoch
+}
+
 
 def parse_args():
     ap = argparse.ArgumentParser()
@@ -111,12 +122,23 @@ def parse_args():
         default=None,
         help="Run ID for the log, e.g. RUN-004 (several seeds get -s<seed>)",
     )
+    ap.add_argument(
+        "--exp",
+        choices=sorted(EXPERIMENTS),
+        default=None,
+        help="parameter experiment on variant D",
+    )
     ap.add_argument("--dataset-id", default="", help="Dataset ID of the log, e.g. DS-004")
     ap.add_argument("--env-id", default="", help="Environment ID of the log, e.g. ENV-04")
     ap.add_argument("--test-set-id", default="", help="Test set ID of the log, e.g. TEST-C")
     ap.add_argument("--purpose", default="Trial")
     ap.add_argument("--notes", default="")
-    return ap.parse_args()
+    args = ap.parse_args()
+    if args.exp:
+        if args.variant not in ("A", "D"):
+            ap.error("--exp is defined on variant D")
+        args.variant = "D"
+    return args
 
 
 def check_paths():
@@ -315,10 +337,15 @@ def run_training(images, samples, seed, holdout, args, run_dir):
     )
     amp_on = CFG["mixed_precision"] and device == "cuda"
     cfg = dict(CFG)
-    setup = VARIANTS[args.variant]
+    setup = dict(VARIANTS[args.variant])
     flip_all = setup["flip_all"]
+    cfg.update(optimizer="Adam", dropout=0.0)
     if args.smoke:
         cfg.update(max_epochs=2, unfreeze_epoch=2, num_workers=0)
+    change = dict(EXPERIMENTS[args.exp]) if args.exp else {}
+    if "normal_per_epoch" in change:
+        setup["normal_per_epoch"] = change.pop("normal_per_epoch")
+    cfg.update(change)
     run_dir.mkdir(parents=True, exist_ok=True)
     print(f"device {device} | torch {torch.__version__} | seed {seed} | holdout {holdout}")
 
@@ -402,12 +429,15 @@ def run_training(images, samples, seed, holdout, args, run_dir):
             val = samples.is_eval & (samples.split == "val")
             test = samples.split == "test"
             long_normal &= test
+            val_long = samples.split == "val"
         else:
             others = samples.volunteer != holdout
             train = action & others & (samples.split != "val")
             val = samples.is_eval & others & (samples.split == "val")
             test = (samples.split != "monitor") & ~others
             long_normal &= test
+            val_long = others & (samples.split == "val")
+        val_long &= normal & ~samples.is_control & samples.start_s.isin(NORMAL_STARTS_S)
         parts = {
             "train": train,
             "val": val,
@@ -415,12 +445,17 @@ def run_training(images, samples, seed, holdout, args, run_dir):
             "control": test & samples.is_control,
             "monitor": (samples.split == "monitor") & (samples.volunteer != holdout),
             "long_normal": long_normal,
+            "val_long_normal": val_long,
         }
         return {k: samples.index[v].tolist() for k, v in parts.items()}
 
     def build_model():
         model = r2plus1d_18(weights=R2Plus1D_18_Weights.KINETICS400_V1)
         model.fc = nn.Linear(model.fc.in_features, 2)
+        if cfg["dropout"]:  # a hook keeps the layer names, so best.pt loads like any other
+            model.fc.register_forward_pre_hook(
+                lambda m, x: (F.dropout(x[0], cfg["dropout"], m.training),)
+            )
         for name in FROZEN:
             getattr(model, name).requires_grad_(False)
         return model.to(device)
@@ -458,7 +493,7 @@ def run_training(images, samples, seed, holdout, args, run_dir):
         num_workers=cfg["num_workers"],
         persistent_workers=cfg["num_workers"] > 0,
     )
-    optimizer = torch.optim.Adam(
+    optimizer = getattr(torch.optim, cfg["optimizer"])(
         [p for p in model.parameters() if p.requires_grad],
         lr=cfg["lr"],
         weight_decay=cfg["weight_decay"],
@@ -517,13 +552,13 @@ def run_training(images, samples, seed, holdout, args, run_dir):
             torch.save(model.state_dict(), run_dir / "best.pt")
         else:
             stale += 1
-        if stale >= cfg["patience"] and not frozen:
+        if stale >= cfg["patience"] and (not frozen or cfg["unfreeze_epoch"] is None):
             break
 
     model.load_state_dict(torch.load(run_dir / "best.pt", map_location=device, weights_only=True))
     pd.DataFrame(history).to_csv(run_dir / "history.csv", index=False)
     frames = []
-    for part in ("val", "test", "control", "monitor", "long_normal"):
+    for part in ("val", "test", "control", "monitor", "long_normal", "val_long_normal"):
         if parts[part]:
             order, probs, _ = predict(model, parts[part])
             frames.append(samples.loc[order].assign(part=part, p_fall=probs))
@@ -545,6 +580,7 @@ def run_training(images, samples, seed, holdout, args, run_dir):
         "seed": seed,
         "holdout": holdout,
         "variant": args.variant,
+        "exp": args.exp,
         "fall_starts_s": setup["fall_starts_s"],
         "normal_starts_s": setup["normal_starts_s"],
         "normal_per_epoch": setup["normal_per_epoch"],
@@ -751,12 +787,14 @@ def evaluate(preds, run_dir, run_id, info, parts, hist, samples, args):
             "Test protocol": f"holdout_{info['holdout']}" if info["holdout"] else "time_block",
             "Pretrained weights": "Kinetics-400 (V1)",
             "Frozen at start": "stem, layer1-3",
-            "Unfreeze epoch": cfg["unfreeze_epoch"],
+            "Unfreeze epoch": cfg["unfreeze_epoch"] or "never",
             "Input size": f"{cfg['image_size']}x{cfg['image_size']}",
             "Frames": 8,
-            "Optimizer": "Adam",
+            "Optimizer": cfg["optimizer"],
             "Learning rate": cfg["lr"],
-            "LR schedule": f"none; {cfg['unfreeze_lr']} for unfrozen blocks",
+            "LR schedule": f"none; {cfg['unfreeze_lr']} for unfrozen blocks"
+            if cfg["unfreeze_epoch"]
+            else "none",
             "Weight decay": cfg["weight_decay"],
             "Loss": "cross-entropy",
             "Batch size": cfg["batch_size"] * cfg["accum_steps"]
@@ -789,6 +827,7 @@ def evaluate(preds, run_dir, run_id, info, parts, hist, samples, args):
             "Model file": str(run_dir / "best.pt"),
             "Notes": (
                 args.notes
+                + (f" Experiment {args.exp}: {EXPERIMENTS[args.exp]}." if args.exp else "")
                 + f" Alarm threshold {thr} chosen on validation; mixed precision {cfg['mixed_precision']}."
             ).strip(),
         }
@@ -884,6 +923,19 @@ def evaluate(preds, run_dir, run_id, info, parts, hist, samples, args):
             "normal clips over their whole length: {alarm_windows}/{windows} windows raise an alarm, "
             "{takes_with_alarm}/{takes} clips".format(**report)
         )
+    long_val = part("val_long_normal")
+    if len(long_val):
+        summary = {"exp": info.get("exp"), "seed": info["seed"], "val_loss": info["best_val_loss"]}
+        summary["threshold"] = thr
+        for tag, t_ in (("thr", thr), ("at05", 0.5)):
+            r = rates(confusion(fall(val), val.p_fall.to_numpy(), t_))
+            alarm = long_val.p_fall >= t_
+            summary[f"val_accuracy_{tag}"] = r["accuracy"]
+            summary[f"val_recall_{tag}"] = r["recall"]
+            summary[f"val_normal_alarm_windows_{tag}"] = float(alarm.mean())
+        (run_dir / "val_summary.json").write_text(json.dumps(summary, indent=2))
+        print("validation normal clips, windows that raise an alarm at 0.5: {:.1%}".format(
+            summary["val_normal_alarm_windows_at05"]))
     print("log files for the Google Sheet: log_*.csv in", run_dir)
 
 
@@ -900,6 +952,8 @@ def main():
         name = f"r2plus1d_{'holdout_' + args.holdout if args.holdout else 'time_block'}_seed{seed}"
         if args.variant != "A":
             name = f"{name}_{args.variant}"
+        if args.exp:
+            name = f"{name}_{args.exp}"
         run_id = (
             (args.run_id + (f"-s{seed}" if len(args.seeds) > 1 else "")) if args.run_id else name
         )

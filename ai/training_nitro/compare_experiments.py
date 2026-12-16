@@ -28,15 +28,15 @@ def main():
     if not runs:
         print("no experiment results found under", Path(WORK_DIR, "runs"))
         return
-    lines = [",".join(["exp", "change", "seeds", *[c[1] for c in COLUMNS]])]
+    lines = [",".join(["run", "exp", "change", "seeds", *[c[1] for c in COLUMNS]])]
     for exp in sorted(runs):
         cells = []
         for key, _, fmt in COLUMNS:
             v = [d[key] for d in runs[exp]]
             cells.append(f"{fmt.format(sum(v) / len(v))} ({fmt.format(min(v))} to {fmt.format(max(v))})")
         change = "; ".join(f"{k}={v}" for k, v in EXPERIMENTS[exp].items()) or "baseline"
-        lines.append(",".join([exp, change, str(len(runs[exp])), *cells]))
-        print(f"\n{exp}  {change}  ({len(runs[exp])} seeds)")
+        lines.append(",".join([f"RUN-008.{exp[1:]}", exp, change, str(len(runs[exp])), *cells]))
+        print(f"\nRUN-008.{exp[1:]} ({exp})  {change}  ({len(runs[exp])} seeds)")
         for (_, label, _), cell in zip(COLUMNS, cells):
             print(f"   {label:28s} {cell}")
     out = Path(WORK_DIR) / "experiments_val.csv"

@@ -29,14 +29,14 @@ and draws 3 of those 7 windows for each take every epoch, so an epoch is as larg
 
 Parameter experiments on variant D (`--exp`), one change each:
 
-| Exp | Change |
-|---|---|
-| E0 | none (baseline) |
-| E1 | stem and layer1-3 are never unfrozen |
-| E2 | learning rate 3e-5 |
-| E3 | AdamW, weight decay 1e-2 |
-| E4 | dropout 0.5 before the fc layer |
-| E5 | 5 windows per normal take per epoch |
+| Run ID | `--exp` | Change |
+|---|---|---|
+| RUN-008.0 | E0 | none (baseline) |
+| RUN-008.1 | E1 | stem and layer1-3 are never unfrozen |
+| RUN-008.2 | E2 | learning rate 3e-5 |
+| RUN-008.3 | E3 | AdamW, weight decay 1e-2 |
+| RUN-008.4 | E4 | dropout 0.5 before the fc layer |
+| RUN-008.5 | E5 | 5 windows per normal take per epoch |
 
 `run_experiments.bat` runs all of them (seeds 42 43 44), then `compare_experiments.py` compares them on the
 validation set. Choose on validation; look at the test numbers only for the chosen setting.

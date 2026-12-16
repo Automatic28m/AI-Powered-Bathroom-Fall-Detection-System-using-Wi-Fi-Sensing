@@ -138,6 +138,7 @@ def parse_args():
         if args.variant not in ("A", "D"):
             ap.error("--exp is defined on variant D")
         args.variant = "D"
+        args.run_id = args.run_id or f"RUN-008.{args.exp[1:]}"  # E1 is logged as RUN-008.1
     return args
 
 

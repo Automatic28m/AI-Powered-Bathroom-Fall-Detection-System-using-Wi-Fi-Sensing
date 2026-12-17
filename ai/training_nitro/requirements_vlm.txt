@@ -1,0 +1,7 @@
+# Extra packages for the VLM experiment (vlm_train.py), on top of requirements.txt.
+# Same Python environment as the R(2+1)D runs, so both models are trained with one PyTorch build.
+# Versions are not pinned yet: pin the ones that work after the pilot (step 2 of README_VLM.md).
+transformers
+peft
+accelerate
+pillow

@@ -35,7 +35,7 @@ export default function AuditLogViewer() {
     { page, pageSize: PAGE_SIZE, action, entityType, q: search, from, to },
     'โหลดบันทึกการใช้งานไม่สำเร็จ'
   )
-  const [open, setOpen] = useState(/** @type {number | null} */ (null))
+  const [open, setOpen] = useState(/** @type {number | null} */(null))
 
   const filtered = Boolean(action || entityType || search || from || to)
   const badRange = Boolean(from && to && from > to)
@@ -139,7 +139,7 @@ export default function AuditLogViewer() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[860px] text-left text-sm">
             <thead className="bg-subtle/60 text-xs font-semibold uppercase text-ink-muted">
               <tr>

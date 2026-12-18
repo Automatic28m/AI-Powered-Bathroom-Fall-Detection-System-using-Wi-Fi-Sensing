@@ -268,6 +268,13 @@ try {
     'empty name → 400',
     (await admin.req('POST', '/api/houses', { json: { name: '', address: 'x' } })).status === 400
   )
+  // Thai sent from a non-UTF-8 terminal arrives as "????": refuse it, don't save it
+  check(
+    'WA-6',
+    'name broken by encoding ("????") → 400',
+    (await admin.req('POST', '/api/houses', { json: { name: '???? ????', address: 'x' } }))
+      .status === 400
+  )
   r = await admin.get(`/api/houses?q=${encodeURIComponent('อีทูอี ' + RUN)}`)
   check('WA-7', 'list + search', r.data?.total === 1, JSON.stringify(r.data).slice(0, 200))
   check(

@@ -2,7 +2,7 @@
 import AlertSettings from '@/components/home/AlertSettings'
 import { requirePageRole } from '@/lib/session'
 
-export const metadata = { title: 'ตั้งค่าการแจ้งเตือน — FallWatch.' }
+export const metadata = { title: 'ตั้งค่าการแจ้งเตือน — FallSense' }
 
 export default async function AlertSettingsPage() {
   await requirePageRole('user')

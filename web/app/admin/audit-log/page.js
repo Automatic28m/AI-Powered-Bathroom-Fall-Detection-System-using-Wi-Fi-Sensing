@@ -2,7 +2,7 @@
 import AuditLogViewer from '@/components/audit/AuditLogViewer'
 import { requirePageRole } from '@/lib/session'
 
-export const metadata = { title: 'บันทึกการใช้งาน — FallWatch.' }
+export const metadata = { title: 'บันทึกการใช้งาน — FallSense' }
 
 export default async function AuditLogPage() {
   await requirePageRole('admin')

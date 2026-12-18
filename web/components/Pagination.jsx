@@ -16,7 +16,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 export default function Pagination({ page, pageSize, total, unit, disabled = false, onPage }) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
   return (
-    <div className="flex items-center justify-between gap-4 border-t border-[#ebebeb] px-4 py-4 text-sm text-[#a3a3a3] sm:px-6">
+    <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-4 text-sm text-ink-subtle sm:px-6">
       <span>
         ทั้งหมด {total} {unit}
       </span>
@@ -30,7 +30,7 @@ export default function Pagination({ page, pageSize, total, unit, disabled = fal
         >
           <ChevronLeft className="size-4" />
         </button>
-        <span className="text-[#464255]">
+        <span className="text-ink-muted">
           {page} / {totalPages}
         </span>
         <button

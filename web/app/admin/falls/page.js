@@ -2,7 +2,7 @@
 import FallHistory from '@/components/falls/FallHistory'
 import { requirePageRole } from '@/lib/session'
 
-export const metadata = { title: 'ประวัติการล้ม — FallWatch.' }
+export const metadata = { title: 'ประวัติการล้ม — FallSense' }
 
 export default async function FallHistoryPage() {
   await requirePageRole('admin')

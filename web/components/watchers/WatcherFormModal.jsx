@@ -177,11 +177,11 @@ export default function WatcherFormModal({ state, onClose, onSaved }) {
             </Field>
 
             {houseId && (
-              <fieldset className="rounded-[14px] border border-[#ebebeb] p-4">
-                <legend className="px-1 text-xs font-semibold text-[#464255]">ห้องน้ำที่ติดตาม</legend>
-                {bathrooms === null && <p className="text-sm text-[#a3a3a3]">กำลังโหลด…</p>}
+              <fieldset className="rounded-xl border border-line p-4">
+                <legend className="px-1 text-xs font-semibold text-ink-muted">ห้องน้ำที่ติดตาม</legend>
+                {bathrooms === null && <p className="text-sm text-ink-subtle">กำลังโหลด…</p>}
                 {bathrooms?.length === 0 && (
-                  <p className="text-sm text-[#a3a3a3]">
+                  <p className="text-sm text-ink-subtle">
                     บ้านนี้ยังไม่มีห้องน้ำ เพิ่มได้ที่หน้า &quot;ข้อมูลห้องน้ำ&quot;
                   </p>
                 )}
@@ -189,13 +189,13 @@ export default function WatcherFormModal({ state, onClose, onSaved }) {
                   {bathrooms?.map((b) => (
                     <label
                       key={b.id}
-                      className="flex cursor-pointer items-center gap-3 rounded-[10px] px-2 py-2 text-sm text-[#333333] hover:bg-[#f3f2f7]"
+                      className="flex cursor-pointer items-center gap-3 rounded-[10px] px-2 py-2 text-sm text-ink hover:bg-subtle"
                     >
                       <input
                         type="checkbox"
                         checked={checked.has(b.id)}
                         onChange={() => toggle(b.id)}
-                        className="size-4 accent-[#00b074]"
+                        className="size-4 accent-accent"
                       />
                       {b.name}
                     </label>
@@ -203,7 +203,7 @@ export default function WatcherFormModal({ state, onClose, onSaved }) {
                 </div>
               </fieldset>
             )}
-            <p className="text-xs text-[#a3a3a3]">
+            <p className="text-xs text-ink-subtle">
               ห้องที่เพิ่มใหม่จะเปิดการแจ้งเตือนไว้ ผู้ใช้งานปิดเองได้ในหน้าตั้งค่าการแจ้งเตือน
             </p>
           </>

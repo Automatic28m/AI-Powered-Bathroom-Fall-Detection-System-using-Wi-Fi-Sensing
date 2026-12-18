@@ -2,6 +2,12 @@
 # Run from this folder; values come from ./.env (copy .env.example).
 # The `cpus` limits only work with the systemd cgroup driver. The server currently runs Docker with
 # native.cgroupdriver=cgroupfs (~/.config/docker/daemon.json), where they have no effect.
+#
+# Admin-approved budget (2026-12-17): RAM 10 GB in total across all services, disk 60 GB.
+# mem_limit budget: postgres 2g + web 2g + vllm 4g = 8g, leaving 2g for ai-service (add it with mem_limit: 2g).
+# `tools` is a one-off job that runs without vllm, so it does not count toward the total.
+# GPU: shared RTX 4070 (12 GB). Book it in the GPU channel before every `--profile gpu` start, stop vllm
+# right after use, and never keep it running over 4 h or overnight without a special request.
 name: fallwatch
 
 services:
@@ -22,6 +28,7 @@ services:
       timeout: 3s
       retries: 20
     cpus: 2
+    mem_limit: 2g
 
   web:
     build:
@@ -44,6 +51,32 @@ services:
     volumes:
       - appdata:/data
     cpus: 2
+    mem_limit: 2g
+
+  # GPU service. Not started by default: docker compose --profile gpu up -d vllm
+  # Book the GPU first. VLLM_GPU_MEMORY_UTILIZATION must not exceed 0.8 (12 GB = 1.0) nor the booked VRAM.
+  vllm:
+    profiles: [gpu]
+    image: ${VLLM_IMAGE:?pin a vllm image tag in .env}
+    restart: 'no'
+    command:
+      - --model
+      - ${VLLM_MODEL:?set in .env}
+      - --gpu-memory-utilization
+      - ${VLLM_GPU_MEMORY_UTILIZATION:-0.75}
+      - --enable-lora
+    ports:
+      - '127.0.0.1:8102:8000'
+    devices:
+      - nvidia.com/gpu=all
+    volumes:
+      - ${VLLM_MODELS_DIR:-./models}:/data/models:ro
+    mem_limit: 4g
+
+  # ai-service (not written yet). When added: mem_limit: 2g, and publish the CSI port on the LAN only:
+  #   ports:
+  #     - '127.0.0.1:8101:8001'
+  #     - '8105:8105/udp'   # bind 0.0.0.0; the firewall allows the local network only
 
   # One-off: docker compose run --rm tools
   tools:
@@ -63,6 +96,7 @@ services:
       SEED_ADMIN_FULL_NAME: ${SEED_ADMIN_FULL_NAME:-}
       SEED_ADMIN_PHONE: ${SEED_ADMIN_PHONE:-}
     command: sh -c "npx prisma migrate deploy && npx prisma db seed"
+    mem_limit: 1g
 
 volumes:
   pgdata:

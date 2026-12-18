@@ -13,23 +13,43 @@ import sys
 import time
 from datetime import UTC, datetime
 
+from service.alerts.api import AlertService
 from service.alerts.channels import EmailChannel, build_email
 from service.alerts.config import Config, load_env_file
 from service.alerts.dispatcher import Dispatcher
 from service.alerts.models import FallAlert, Recipient
-from service.alerts.store import MemoryStore, PostgresStore
+from service.alerts.store import MemoryStore
+
+log = logging.getLogger(__name__)
 
 
 def mock_alert() -> FallAlert:
     return FallAlert(1, 1, "ห้องน้ำทดสอบ", "บ้านจำลอง", datetime.now(UTC), 0.92)
 
 
-def database() -> PostgresStore:
-    url = os.environ.get("DATABASE_URL")
-    if not url:
-        sys.exit("DATABASE_URL is not set (see ai/.env.example)")
-    # Prisma adds ?schema=public, which PostgreSQL itself does not know
-    return PostgresStore(url.split("?schema=")[0])
+def watch(retry_s: float = 5.0) -> int:
+    """Sends every new fall event, and comes back by itself when the database restarts."""
+    import psycopg
+
+    alerts = AlertService.from_env()
+    if not alerts.enabled:
+        return 1
+    url = os.environ["DATABASE_URL"].split("?schema=")[0]
+    try:
+        while True:
+            try:
+                with psycopg.connect(url, autocommit=True, connect_timeout=5) as listener:
+                    listener.execute("LISTEN fall_events")
+                    alerts.recover()  # after LISTEN, so no event can fall in between
+                    print("waiting for new fall events (Ctrl+C to stop)", flush=True)
+                    for notice in listener.notifies():
+                        alerts.notify(int(notice.payload))
+            except psycopg.OperationalError as e:
+                log.error("database lost, retrying in %.0f s: %s", retry_s, e)
+                time.sleep(retry_s)
+    except KeyboardInterrupt:
+        alerts.close()
+    return 0
 
 
 def demo(config: Config, to: str, dry_run: bool) -> int:
@@ -71,22 +91,14 @@ def main() -> int:
             parser.error("give --to or set ALERT_TEST_TO")
         return demo(config, args.to, args.dry_run)
 
-    store = database()
-    dispatcher = Dispatcher(store, EmailChannel(config), config.cooldown_s, config.daily_limit)
-    if args.command == "send":
-        outcome = dispatcher.handle(args.event_id)
-        print(outcome or "nothing to send")
-        return int("failed" in outcome.values())
-
-    listener = database()
-    listener.connection.execute("LISTEN fall_events")
-    print("waiting for new fall events (Ctrl+C to stop)")
-    try:
-        for notice in listener.connection.notifies():
-            dispatcher.submit(int(notice.payload))
-    except KeyboardInterrupt:
-        dispatcher.close()
-    return 0
+    if args.command == "watch":
+        return watch()
+    alerts = AlertService.from_env()
+    if not alerts.enabled:
+        return 1
+    outcome = alerts.dispatcher.handle(args.event_id)
+    print(outcome or "nothing to send")
+    return int("failed" in outcome.values())
 
 
 if __name__ == "__main__":

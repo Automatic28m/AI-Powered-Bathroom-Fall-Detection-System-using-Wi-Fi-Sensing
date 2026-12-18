@@ -1,0 +1,1344 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSI Action Editor</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #14161a; --panel: #1c1f25; --raised: #262a32; --line: #343945;
+    --text: #e6e8ec; --muted: #9aa1ad; --accent: #1f9d6b; --warn: #f0b34a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--bg);
+         color: var(--text); font: 14px/1.5 system-ui, "Leelawadee UI", "Thonburi", sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px;
+           background: var(--panel); border-bottom: 1px solid var(--line); }
+  button, select, input { font: inherit; padding: 5px 12px; border: 1px solid var(--line);
+                          border-radius: 8px; background: var(--raised); color: var(--text); }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { filter: brightness(1.2); }
+  button:disabled, input:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: #ff9a92; border-color: #6b3a38; }
+  button.on { border-color: var(--warn); color: var(--warn); }
+  .spacer { flex: 1; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #list { width: 270px; overflow-y: auto; background: var(--panel); border-right: 1px solid var(--line); }
+  .item { padding: 6px 12px; border-bottom: 1px solid var(--line); cursor: pointer; display: flex;
+          justify-content: space-between; gap: 8px; }
+  .item small { color: var(--muted); white-space: nowrap; }
+  .item.current { background: #1f3a31; }
+  .item.edited small { color: var(--warn); font-weight: 600; }
+  .item.excluded span { color: var(--muted); text-decoration: line-through; }
+  #detail { flex: 1; overflow-y: auto; padding: 14px; }
+  h2 { margin: 0 0 2px; font-size: 18px; }
+  .muted { color: var(--muted); }
+  canvas { width: 100%; height: 420px; display: block; background: var(--panel); border-radius: 8px;
+           border: 1px solid var(--line); touch-action: none; margin: 8px 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .row input { width: 90px; }
+  table { border-collapse: collapse; background: var(--panel); width: 100%; }
+  td, th { border: 1px solid var(--line); padding: 3px 10px; vertical-align: top; text-align: left; }
+  #meta td:first-child { width: 220px; color: var(--muted); }
+  .notice { background: #3a3016; border-bottom: 1px solid #6e5a22; color: #f6dc9a; padding: 6px 12px;
+            white-space: pre-line; }
+  #weak { color: var(--warn); margin: 0 0 8px; }
+  kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; background: var(--raised); }
+  dialog { width: min(860px, 94vw); max-height: 86vh; padding: 0; border: 1px solid var(--line);
+           border-radius: 12px; background: var(--panel); color: var(--text); }
+  dialog[open] { display: flex; flex-direction: column; }
+  dialog::backdrop { background: rgba(0, 0, 0, .65); }
+  dialog > * { padding: 10px 16px; margin: 0; }
+  #summaryHead { white-space: pre-line; }
+  #summaryBody { overflow-y: auto; min-height: 0; }
+  dialog .row { justify-content: flex-end; }
+  #tools { display: contents; }
+  #home { flex: 1; overflow-y: auto; padding: 24px; width: min(900px, 100%); margin: 0 auto; }
+  .project { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 16px;
+             margin-bottom: 10px; background: var(--panel); border: 1px solid var(--line);
+             border-radius: 12px; }
+  .project > div { flex: 1; min-width: 240px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div id="tools">
+  <button id="goHome">◀ หน้าหลัก</button>
+  <strong id="projectName"></strong>
+  <select id="fVolunteer"></select>
+  <select id="fActivity"></select>
+  <select id="fStatus">
+    <option value="">ทุกสถานะ</option>
+    <option value="todo">ยังไม่ตรวจ</option>
+    <option value="pending">รอบันทึก</option>
+    <option value="empty">ไม่มีกรอบ</option>
+    <option value="done">ตรวจและบันทึกแล้ว</option>
+    <option value="excluded">ไม่ใช้ฝึก</option>
+  </select>
+  <span id="progress" class="muted"></span>
+  <span class="spacer"></span>
+  <button id="cancelAll" class="danger" disabled>ยกเลิกทั้งหมด</button>
+  <button id="saveAll" disabled>บันทึกทับไฟล์เดิม</button>
+  <button id="export" class="primary" disabled>Export เป็นโฟลเดอร์ใหม่</button>
+  </div>
+  <strong id="appName">CSI Action Editor</strong>
+</header>
+<div id="notice" class="notice" hidden></div>
+<section id="home">
+  <h2>โปรเจกต์</h2>
+  <p class="muted">งานที่ยังไม่บันทึกถูกเก็บไว้ในเบราว์เซอร์เครื่องนี้อัตโนมัติ ปิดหน้าแล้วกลับมาทำต่อได้</p>
+  <p><button id="newProject" class="primary">+ สร้างโปรเจกต์ใหม่ (เลือกโฟลเดอร์ dataset)</button></p>
+  <div id="projects"></div>
+</section>
+<main>
+  <nav id="list"></nav>
+  <section id="detail">
+    <p id="empty">ไม่พบข้อมูลที่จะแสดง</p>
+    <div id="editor" hidden>
+      <h2 id="title"></h2>
+      <div id="subtitle" class="muted"></div>
+      <canvas id="plot"></canvas>
+      <div id="legend" class="muted" hidden></div>
+      <p id="weak" hidden></p>
+      <div class="row">
+        <label>เริ่ม <input id="start" type="number" step="0.05" min="0"> s</label>
+        <label>จบ <input id="end" type="number" step="0.05" min="0"> s</label>
+        <span id="length" class="muted"></span>
+        <button id="create">สร้างกรอบ</button>
+        <button id="confirm">ยืนยันว่าถูกแล้ว (Enter)</button>
+        <button id="exclude">ไม่ใช้ฝึก</button>
+        <button id="restore">คืนค่าเดิมของไฟล์นี้</button>
+        <button id="view">heatmap: ค่าสัญญาณ</button>
+        <button id="background" aria-pressed="false">ลบพื้นหลัง: ปิด (B)</button>
+        <span class="spacer"></span>
+        <button id="prev">◀ ก่อนหน้า</button>
+        <button id="next">ถัดไป ▶</button>
+      </div>
+      <p class="muted">
+        <kbd>←</kbd><kbd>↑</kbd> / <kbd>→</kbd><kbd>↓</kbd> เปลี่ยนข้อมูล ·
+        <kbd>Shift</kbd>+<kbd>←→</kbd> เลื่อนกรอบ · <kbd>Alt/Option</kbd>+<kbd>←→</kbd> ปรับจุดจบ ·
+        <kbd>Enter</kbd> ยืนยันแล้วไปถัดไป · <kbd>B</kbd> เปิด/ปิดลบพื้นหลัง · <kbd>Ctrl/Cmd</kbd>+<kbd>S</kbd> บันทึกทับไฟล์เดิม<br>
+        ลากขอบกรอบเพื่อปรับหัวท้าย ลากในกรอบเพื่อเลื่อน ลากนอกกรอบเพื่อวาดใหม่ ·
+        เส้นประแดงคือเวลาที่ให้สัญญาณ เส้นประเทาคือระดับนิ่ง แถบสีเทาคือค่าที่โปรแกรมอัดประมาณไว้
+      </p>
+      <table id="meta"></table>
+    </div>
+  </section>
+</main>
+<dialog id="summary">
+  <h2>สรุปก่อน Export</h2>
+  <div id="summaryHead"></div>
+  <div id="summaryBody"><table id="summaryTable"></table></div>
+  <div class="row">
+    <button id="summaryCancel">ยกเลิก</button>
+    <button id="summaryOk" class="primary">เลือกที่เก็บและ Export</button>
+  </div>
+</dialog>
+
+<script id="core">
+// File reading and writing rules. No DOM here, so node --test can run it.
+globalThis.Core = (() => {
+  const REVIEWED = "manual (action_editor)";
+  // The 52 data subcarriers of HT20 L-LTF in the ESP32's raw order (same as csirec/quality.py).
+  const DATA_SC = [...Array(26).keys()].map((i) => 38 + i)
+    .concat([...Array(26).keys()].map((i) => 1 + i));
+  const SNAP = 0.05;
+  // The recorder writes this into the labels.csv note of takes that have "train": false.
+  const NOT_TRAIN = "ไม่ใช้ฝึก";
+  // Below this (window peak / still level) the signal hardly shows a movement.
+  const WEAK = 1.6;
+
+  const round2 = (v) => Math.round(v * 100) / 100;
+  const snap = (v) => round2(Math.round(v / SNAP) * SNAP);
+
+  function formatSeconds(v) {
+    if (v === null) return "null";
+    const s = String(round2(v));
+    return s.includes(".") ? s : s + ".0";
+  }
+
+  function checkWindow(start, end, duration) {
+    if (start === null && end === null) return null;
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return "ต้องมีทั้งเวลาเริ่มและเวลาจบ";
+    if (start < 0 || end > duration) return `เวลาต้องอยู่ระหว่าง 0 ถึง ${duration} s`;
+    if (end <= start) return "เวลาจบต้องมากกว่าเวลาเริ่ม";
+    return null;
+  }
+
+  function shiftWindow(start, end, delta, duration) {
+    const length = end - start;
+    const s = round2(Math.min(Math.max(start + delta, 0), duration - length));
+    return { start: s, end: round2(s + length) };
+  }
+
+  // Replaces the values in place, so the rest of the file stays byte for byte the same.
+  // A two-space indent matches the top-level keys only, never the ones inside "quality".
+  function editTakeJson(text, { start, end, train }) {
+    const set = (src, key, value) => {
+      const line = new RegExp(`^(  "${key}": )(.*?)(,?)(\\r?)$`, "m");
+      if (!line.test(src)) throw new Error(`ไม่พบ field ${key} ในไฟล์ JSON`);
+      return src.replace(line, (_, head, _old, comma, cr) => head + value + comma + cr);
+    };
+    let out = set(text, "action_start_s", formatSeconds(start));
+    out = set(out, "action_end_s", formatSeconds(end));
+    // Older files may have no "train" line; they are training takes already.
+    if (train === false || (train === true && /^  "train": /m.test(out))) {
+      out = set(out, "train", String(train));
+    }
+    return set(out, "action_times", JSON.stringify(REVIEWED));
+  }
+
+  // Rows of cells, each with its position in the text.
+  function csvRows(text) {
+    const rows = [];
+    let row = [];
+    let i = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+    while (i < text.length) {
+      const from = i;
+      let value = "";
+      if (text[i] === '"') {
+        i++;
+        while (i < text.length) {
+          if (text[i] === '"' && text[i + 1] === '"') { value += '"'; i += 2; }
+          else if (text[i] === '"') { i++; break; }
+          else value += text[i++];
+        }
+      }
+      while (i < text.length && !",\r\n".includes(text[i])) value += text[i++];
+      row.push({ value, from, to: i });
+      if (text[i] === ",") {
+        i++;
+        if (i === text.length) row.push({ value: "", from: i, to: i });
+        else continue;
+      }
+      if (text[i] === "\r") i++;
+      if (text[i] === "\n") i++;
+      rows.push(row);
+      row = [];
+    }
+    return rows;
+  }
+
+  function markNote(note, train) {
+    const parts = note.split("; ").filter((p) => p && p !== NOT_TRAIN);
+    if (!train) parts.push(NOT_TRAIN);
+    return parts.join("; ");
+  }
+
+  const quote = (v) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+
+  // markTrain: also keep the excluded mark in the note column (labels.csv only).
+  function editCsvTable(text, keyColumn, updates, { markTrain = false } = {}) {
+    const [header, ...rows] = csvRows(text);
+    const names = (header || []).map((c) => c.value);
+    const [k, s, e] = [keyColumn, "action_start_s", "action_end_s"].map((n) => names.indexOf(n));
+    if (k < 0 || s < 0 || e < 0) throw new Error("หัวตาราง CSV ไม่ตรงกับของโปรแกรมอัดข้อมูล");
+    const found = new Set();
+    const edits = [];
+    const cell = (v) => (v === null ? "" : formatSeconds(v));
+    for (const row of rows) {
+      const key = row[k]?.value;
+      const u = updates.get(key);
+      if (!u || !row[s] || !row[e]) continue;
+      found.add(key);
+      edits.push([row[s], cell(u.start)], [row[e], cell(u.end)]);
+      const note = row[names.indexOf("note")];
+      if (markTrain && u.train !== undefined && note) {
+        const next = markNote(note.value, u.train);
+        if (next !== note.value) edits.push([note, quote(next)]);
+      }
+    }
+    let out = "";
+    let at = 0;
+    for (const [c, value] of edits.sort((a, b) => a[0].from - b[0].from)) {
+      out += text.slice(at, c.from) + value;
+      at = c.to;
+    }
+    return { text: out + text.slice(at), found };
+  }
+
+  function parseSignal(text, tStart) {
+    const lines = text.split(/\r?\n/).filter(Boolean);
+    const names = lines[0].split(",");
+    const columns = DATA_SC.map((i) => names.indexOf(`Sub_${i}`));
+    if (columns.includes(-1)) throw new Error("ไฟล์ CSV ไม่มีคอลัมน์ Sub_ ครบ");
+    const t = [];
+    const amp = [];
+    for (const line of lines.slice(1)) {
+      const cells = line.split(",");
+      t.push(Math.round((Number(cells[0]) - tStart) * 1000) / 1000);
+      amp.push(columns.map((i) => Number(cells[i])));
+    }
+    return { t, amp };
+  }
+
+  // Std over a 0.25 s window of each subcarrier, averaged; one value per sample.
+  function motionCurve({ t, amp }, windowS = 0.25) {
+    const out = [];
+    let lo = 0;
+    let hi = 0;
+    for (let i = 0; i < t.length; i++) {
+      while (t[lo] < t[i] - windowS / 2) lo++;
+      while (hi < t.length && t[hi] <= t[i] + windowS / 2) hi++;
+      const n = hi - lo;
+      let total = 0;
+      for (let c = 0; c < amp[i].length; c++) {
+        let sum = 0;
+        let squares = 0;
+        for (let j = lo; j < hi; j++) { sum += amp[j][c]; squares += amp[j][c] ** 2; }
+        total += Math.sqrt(Math.max(squares / n - (sum / n) ** 2, 0));
+      }
+      out.push(total / amp[i].length);
+    }
+    return out;
+  }
+
+  function windowStrength(t, motion, start, end) {
+    if (start === null) return null;
+    const still = [...motion].sort((a, b) => a - b)[Math.floor(motion.length * 0.25)];
+    let peak = 0;
+    t.forEach((time, i) => { if (time >= start && time <= end) peak = Math.max(peak, motion[i]); });
+    return peak / Math.max(still, 1e-6);
+  }
+
+  // Each subcarrier smoothed over 0.25 s, minus its median over the take.
+  function deviation({ t, amp }) {
+    const smooth = [];
+    let lo = 0;
+    let hi = 0;
+    for (let i = 0; i < t.length; i++) {
+      while (t[lo] < t[i] - 0.125) lo++;
+      while (hi < t.length && t[hi] <= t[i] + 0.125) hi++;
+      smooth.push(amp[i].map((_, c) => {
+        let sum = 0;
+        for (let j = lo; j < hi; j++) sum += amp[j][c];
+        return sum / (hi - lo);
+      }));
+    }
+    const median = amp[0].map((_, c) => smooth.map((r) => r[c]).sort((a, b) => a - b)[smooth.length >> 1]);
+    return smooth.map((r) => r.map((v, c) => v - median[c]));
+  }
+
+  // Background subtraction: each subcarrier minus its median in the empty-room recording.
+  function medianLevel({ amp }) {
+    return amp[0].map((_, c) => {
+      const v = amp.map((r) => r[c]).sort((a, b) => a - b);
+      return (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2;
+    });
+  }
+
+  const subtractLevel = (amp, level) => amp.map((r) => r.map((v, c) => v - level[c]));
+
+  function findBaseline(ds, take) {
+    const found = ds.takes.filter((t) => t !== take && t.meta.file === take.meta.baseline_file);
+    const folder = (t) => t.path.slice(0, t.path.lastIndexOf("/") + 1);
+    return found.find((t) => folder(t) === folder(take)) ?? found[0] ?? null;
+  }
+
+  function exportName(rootName, when) {
+    const two = (v) => String(v).padStart(2, "0");
+    const base = (rootName || "dataset").replace(/(_edited_\d{8}-\d{6})+$/, "");
+    return `${base}_edited_${when.getFullYear()}${two(when.getMonth() + 1)}${two(when.getDate())}` +
+      `-${two(when.getHours())}${two(when.getMinutes())}${two(when.getSeconds())}`;
+  }
+
+  function summarize(ds, changes) {
+    const span = (w) => (w.start === null ? "ไม่มีกรอบ" : `${w.start} - ${w.end}`);
+    const counts = { total: 0, window: 0, excluded: 0, included: 0, confirmed: 0, unreviewed: 0 };
+    const rows = [];
+    for (const take of ds.takes) {
+      const m = take.meta;
+      const change = changes.get(take.path);
+      if (!change) {
+        if (m.cue && m.action_times !== REVIEWED) counts.unreviewed++;
+        continue;
+      }
+      const what = [];
+      const was = m.train !== false;
+      if (change.start !== m.action_start_s || change.end !== m.action_end_s) {
+        what.push("แก้กรอบ");
+        counts.window++;
+      }
+      if (was && change.train === false) { what.push(NOT_TRAIN); counts.excluded++; }
+      if (!was && change.train === true) { what.push("กลับมาใช้ฝึก"); counts.included++; }
+      if (!what.length) { what.push("ยืนยันค่าเดิม"); counts.confirmed++; }
+      counts.total++;
+      rows.push({
+        name: take.path.split("/").pop().replace(/\.json$/, ""),
+        activity: m.activity_name ?? m.activity,
+        before: span({ start: m.action_start_s, end: m.action_end_s }),
+        after: span(change),
+        what: what.join(", "),
+      });
+    }
+    return { rows, counts };
+  }
+
+  const valuesOf = (meta) => ({ start: meta.action_start_s, end: meta.action_end_s,
+                                 train: meta.train !== false });
+  const sameValues = (a, b) => a.start === b.start && a.end === b.end && a.train === b.train;
+
+  // Unsaved changes as plain data, each with the file values it was made from.
+  function makeDraft(ds, changes) {
+    return ds.takes.filter((t) => changes.has(t.path))
+      .map((t) => ({ path: t.path, change: changes.get(t.path), base: valuesOf(t.meta) }));
+  }
+
+  // Nothing is dropped: entries whose file is gone are returned in orphans. changed lists
+  // files that now hold neither the old values nor the drafted ones.
+  function restoreDraft(ds, draft) {
+    const takes = new Map(ds.takes.map((t) => [t.path, t]));
+    const out = { pending: new Map(), orphans: [], changed: [] };
+    for (const entry of draft) {
+      const take = takes.get(entry.path);
+      if (!take) { out.orphans.push(entry); continue; }
+      const now = valuesOf(take.meta);
+      const change = { train: now.train, ...entry.change };
+      if (!sameValues(now, entry.base) && !sameValues(now, change)) out.changed.push(entry.path);
+      out.pending.set(entry.path, change);
+    }
+    return out;
+  }
+
+  // ignoreBOM keeps a BOM in the string, so writing the text back keeps it too.
+  async function readText(handle) {
+    const bytes = await (await handle.getFile()).arrayBuffer();
+    return new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+  }
+
+  async function writeText(handle, text) {
+    const out = await handle.createWritable();
+    await out.write(text);
+    await out.close();
+  }
+
+  async function scanDataset(root) {
+    const ds = { takes: [], labels: [], manifests: [], problems: [] };
+    async function walk(dir, prefix) {
+      const files = new Map();
+      const dirs = [];
+      for await (const entry of dir.values()) {
+        if (entry.name.startsWith(".") || entry.name === "_discarded") continue;
+        if (entry.kind === "directory") dirs.push(entry);
+        else files.set(entry.name, entry);
+      }
+      for (const [name, handle] of files) {
+        if (name === "labels.csv") ds.labels.push({ dir: prefix, handle });
+        if (name === "manifest.csv") ds.manifests.push({ dir: prefix, handle });
+        if (!name.endsWith(".json")) continue;
+        try {
+          const meta = JSON.parse((await readText(handle)).replace(/^﻿/, ""));
+          if (typeof meta.take_id !== "string" || !("action_start_s" in meta)) continue;
+          const csv = files.get(meta.files?.csv ?? name.replace(/json$/, "csv"));
+          ds.takes.push({ path: prefix + name, meta, json: handle, csv });
+        } catch (error) {
+          ds.problems.push(`อ่าน ${prefix + name} ไม่ได้: ${error.message}`);
+        }
+      }
+      for (const sub of dirs) await walk(sub, `${prefix}${sub.name}/`);
+    }
+    await walk(root, "");
+    ds.takes.sort((a, b) => a.path.localeCompare(b.path));
+    return ds;
+  }
+
+  function checkChanges(takes, changes) {
+    for (const take of takes) {
+      if (!changes.has(take.path)) continue;
+      const { start, end } = changes.get(take.path);
+      const error = checkWindow(start, end, take.meta.duration_s);
+      if (error) throw new Error(`${take.path}: ${error}`);
+    }
+  }
+
+  // changes: Map of take path -> {start, end, train?}. Takes that could not be fully written are
+  // returned in failed; saving them again is safe.
+  async function saveAll(ds, changes) {
+    const takes = ds.takes.filter((t) => changes.has(t.path));
+    checkChanges(takes, changes);
+    const failed = new Map();
+    const warnings = [];
+    for (const take of takes) {
+      try {
+        await writeText(take.json, editTakeJson(await readText(take.json), changes.get(take.path)));
+      } catch (error) {
+        failed.set(take.path, error.message);
+      }
+    }
+    const written = takes.filter((t) => !failed.has(t.path));
+    const tables = [
+      ["labels.csv", ds.labels, "file", (t) => t.meta.file],
+      ["manifest.csv", ds.manifests, "take_id", (t) => t.meta.take_id],
+    ];
+    for (const [name, files, column, keyOf] of tables) {
+      const matched = new Set();
+      for (const file of files) {
+        // A table only describes the takes below its own folder.
+        const below = written.filter((t) => t.path.startsWith(file.dir));
+        if (!below.length) continue;
+        try {
+          const before = await readText(file.handle);
+          const updates = new Map(below.map((t) => [keyOf(t), changes.get(t.path)]));
+          const markTrain = name === "labels.csv";
+          const { text, found } = editCsvTable(before, column, updates, { markTrain });
+          if (text !== before) await writeText(file.handle, text);
+          below.filter((t) => found.has(keyOf(t))).forEach((t) => matched.add(t.path));
+        } catch (error) {
+          below.forEach((t) => failed.set(t.path, `${file.dir}${name}: ${error.message}`));
+        }
+      }
+      const missing = written.filter((t) => !matched.has(t.path) && !failed.has(t.path));
+      if (missing.length) {
+        warnings.push(`${name}: ไม่พบแถวของ ${missing.length} ครั้ง (อัปเดตเฉพาะ JSON)`);
+      }
+    }
+    const saved = [];
+    for (const take of takes) {
+      if (failed.has(take.path)) continue;
+      const { start, end, train } = changes.get(take.path);
+      if (train !== undefined) take.meta.train = train;
+      take.meta.action_start_s = start === null ? null : round2(start);
+      take.meta.action_end_s = end === null ? null : round2(end);
+      take.meta.action_times = REVIEWED;
+      saved.push(take.path);
+    }
+    return { saved, warnings, failed: [...failed].map(([path, error]) => ({ path, error })) };
+  }
+
+  // Hidden files (such as macOS "._" files) are left behind.
+  async function copyFolder(from, to) {
+    for await (const entry of from.values()) {
+      if (entry.name.startsWith(".")) continue;
+      if (entry.kind === "directory") {
+        await copyFolder(entry, await to.getDirectoryHandle(entry.name, { create: true }));
+      } else {
+        const out = await (await to.getFileHandle(entry.name, { create: true })).createWritable();
+        await out.write(await entry.getFile());
+        await out.close();
+      }
+    }
+  }
+
+  // Copies the whole dataset into a new folder parent/name, then applies the changes to the
+  // copy. The source folder is only read.
+  async function exportDataset(root, parent, name, changes) {
+    const source = await scanDataset(root);
+    checkChanges(source.takes, changes);
+    if (await root.resolve(parent) !== null) {
+      throw new Error("ปลายทางต้องอยู่นอกโฟลเดอร์ dataset ต้นฉบับ");
+    }
+    const exists = await parent.getDirectoryHandle(name).then(() => true, (error) => {
+      if (error.name === "NotFoundError") return false;
+      throw error;
+    });
+    if (exists) throw new Error(`มีโฟลเดอร์ ${name} อยู่แล้ว`);
+    const dir = await parent.getDirectoryHandle(name, { create: true });
+    await copyFolder(root, dir);
+    const ds = await scanDataset(dir);
+    return { ...(await saveAll(ds, changes)), dir, ds };
+  }
+
+  return {
+    REVIEWED, round2, snap, formatSeconds, checkWindow, shiftWindow, editTakeJson,
+    editCsvTable, parseSignal, motionCurve, readText, scanDataset, saveAll, exportDataset,
+    makeDraft, restoreDraft, WEAK, windowStrength, deviation, medianLevel, subtractLevel, findBaseline, exportName, summarize,
+  };
+})();
+</script>
+
+<script id="ui">
+if (typeof document !== "undefined") (() => {
+  const $ = (id) => document.getElementById(id);
+  const state = { root: null, ds: null, pending: new Map(), current: null, signals: new Map(), busy: false, changeView: false, background: false,
+                  levels: new Map(),
+                  project: null, orphans: [], stored: "", storeFailed: false };
+  const PAD = { left: 46, right: 10, top: 8, bottom: 22 };
+  const HEAT = 240;
+
+  // ---------------------------------------------------------------- project store
+  // IndexedDB can hold folder handles, so a project can be reopened later.
+  let database;
+  function request(mode, action) {
+    database ??= new Promise((resolve, reject) => {
+      const open = indexedDB.open("csi-action-editor", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("projects", { keyPath: "id" });
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    return database.then((db) => new Promise((resolve, reject) => {
+      const transaction = db.transaction("projects", mode);
+      const result = action(transaction.objectStore("projects"));
+      transaction.oncomplete = () => resolve(result.result);
+      transaction.onerror = transaction.onabort = () => reject(transaction.error);
+    }));
+  }
+  const store = {
+    all: () => request("readonly", (s) => s.getAll()),
+    put: (project) => request("readwrite", (s) => s.put(project)),
+    remove: (id) => request("readwrite", (s) => s.delete(id)),
+  };
+
+  // Writes the open project whenever something worth keeping has changed.
+  function persist() {
+    const project = state.project;
+    if (!project || !state.ds) return Promise.resolve();
+    const actions = state.ds.takes.filter(editable);
+    project.draft = [...Core.makeDraft(state.ds, state.pending), ...state.orphans];
+    project.root = state.root;
+    project.folder = state.root.name;
+    project.currentPath = state.current?.path ?? null;
+    project.total = actions.length;
+    project.done = actions.filter((t) => reviewed(t) || state.pending.has(t.path)).length;
+    const key = JSON.stringify([project.id, project.draft, project.folder, project.currentPath,
+                                project.total, project.done]);
+    if (key === state.stored) return Promise.resolve();
+    state.stored = key;
+    project.updated = Date.now();
+    return store.put(project).then(
+      () => { state.storeFailed = false; },
+      (error) => {
+        state.storeFailed = true;
+        state.stored = "";
+        notice([`เก็บงานค้างในเบราว์เซอร์ไม่ได้: ${error.message} ให้บันทึกหรือ Export ก่อนปิดหน้า`]);
+      });
+  }
+
+  const editable = (take) => Boolean(take.meta.cue);
+  const reviewed = (take) => take.meta.action_times === Core.REVIEWED;
+  const original = (take) => ({ start: take.meta.action_start_s, end: take.meta.action_end_s,
+                                train: take.meta.train !== false });
+  const windowOf = (take) => state.pending.get(take.path) ?? original(take);
+  const same = (a, b) => a.start === b.start && a.end === b.end && a.train === b.train;
+
+  function status(take) {
+    if (!editable(take)) return ["-", "ไม่มีท่า"];
+    const change = state.pending.get(take.path);
+    if (change) return same(change, original(take)) ? ["pending", "◐ ยืนยันแล้ว"] : ["pending", "● แก้แล้ว"];
+    if (reviewed(take)) return ["done", windowOf(take).train ? "✓ บันทึกแล้ว" : "✕ ไม่ใช้ฝึก"];
+    return ["todo", windowOf(take).start === null ? "⚠ ไม่มีกรอบ" : "ยังไม่ตรวจ"];
+  }
+
+  function visible() {
+    const volunteer = $("fVolunteer").value;
+    const activity = $("fActivity").value;
+    const wanted = $("fStatus").value;
+    return (state.ds?.takes ?? []).filter((t) =>
+      (!volunteer || t.meta.volunteer === volunteer) &&
+      (!activity || t.meta.activity === activity) &&
+      (!wanted ||
+        (wanted === "empty" ? editable(t) && windowOf(t).start === null
+          : wanted === "excluded" ? editable(t) && !windowOf(t).train
+          : status(t)[0] === wanted)));
+  }
+
+  function notice(lines) {
+    $("notice").textContent = lines.join("\n");
+    $("notice").hidden = !lines.length;
+  }
+
+  // ---------------------------------------------------------------- state changes
+  function change(take, next) {
+    if (!editable(take) || state.busy) return;
+    if (same(next, original(take))) state.pending.delete(take.path);
+    else state.pending.set(take.path, next);
+    refresh();
+  }
+
+  function setWindow(take, start, end) {
+    change(take, { ...windowOf(take),
+                   start: start === null ? null : Core.round2(start),
+                   end: end === null ? null : Core.round2(end) });
+  }
+
+  function confirmTake() {
+    const take = state.current;
+    if (!take || !editable(take) || state.busy) return;
+    if (!state.pending.has(take.path) && !reviewed(take)) state.pending.set(take.path, original(take));
+    refresh();
+    step(1);
+  }
+
+  function select(take) {
+    state.current = take;
+    refresh();
+    document.querySelector(".item.current")?.scrollIntoView({ block: "nearest" });
+    loadSignal(take);
+  }
+
+  function step(direction) {
+    if (!state.ds) return;
+    const takes = state.ds.takes;
+    const shown = new Set(visible());
+    // Walk the full list, so this still works when the current take left the filter.
+    for (let i = takes.indexOf(state.current) + direction; i >= 0 && i < takes.length; i += direction) {
+      if (shown.has(takes[i])) return select(takes[i]);
+    }
+  }
+
+  function nudge(deltaStart, deltaEnd) {
+    const take = state.current;
+    if (!take) return;
+    const w = windowOf(take);
+    if (w.start === null) return;
+    const duration = take.meta.duration_s;
+    if (deltaStart) {
+      const moved = Core.shiftWindow(w.start, w.end, deltaStart, duration);
+      setWindow(take, moved.start, moved.end);
+    } else {
+      setWindow(take, w.start, Math.min(Math.max(w.end + deltaEnd, w.start + 0.05), duration));
+    }
+  }
+
+  function discardAll() {
+    const n = state.pending.size;
+    if (!n || !confirm(`การเปลี่ยนแปลงที่ยังไม่ได้บันทึกทั้ง ${n} รายการจะถูกยกเลิกทั้งหมด และไม่สามารถกู้คืนได้\n\nยืนยันการยกเลิก?`)) return;
+    state.pending.clear();
+    state.orphans = [];
+    refresh();
+  }
+
+  async function save() {
+    const n = state.pending.size;
+    if (!n || state.busy) return;
+    const lines = [`จะบันทึก ${n} รายการลง JSON, labels.csv และ manifest.csv ทับของเดิม`];
+    if (!state.ds.labels.length) lines.push("คำเตือน: ไม่พบ labels.csv ในโฟลเดอร์ที่เลือก");
+    if (!state.ds.manifests.length) lines.push("คำเตือน: ไม่พบ manifest.csv ในโฟลเดอร์ที่เลือก");
+    lines.push("ปิดโปรแกรมอัดข้อมูลและรอให้ Drive sync เสร็จก่อน", "", "บันทึกเลยหรือไม่?");
+    if (!confirm(lines.join("\n"))) return;
+    state.busy = true;
+    refresh();
+    try {
+      const result = await Core.saveAll(state.ds, state.pending);
+      result.saved.forEach((path) => state.pending.delete(path));
+      notice([
+        `บันทึกสำเร็จ ${result.saved.length} รายการ`,
+        ...result.warnings,
+        ...result.failed.map((f) => `ไม่สำเร็จ ${f.path}: ${f.error}`),
+      ]);
+    } catch (error) {
+      notice([`บันทึกไม่สำเร็จ: ${error.message}`]);
+    }
+    state.busy = false;
+    refresh();
+  }
+
+  function showSummary() {
+    if (!state.pending.size || state.busy) return;
+    const { rows, counts } = Core.summarize(state.ds, state.pending);
+    const lines = [
+      `เปลี่ยนทั้งหมด ${counts.total} รายการ: แก้กรอบ ${counts.window} · ยืนยันค่าเดิม ${counts.confirmed}` +
+        ` · ตั้งไม่ใช้ฝึก ${counts.excluded} · กลับมาใช้ฝึก ${counts.included}`,
+      "จะคัดลอก dataset ทั้งหมดไปเป็นโฟลเดอร์ใหม่ ไฟล์ต้นฉบับไม่ถูกแก้",
+    ];
+    if (counts.unreviewed) lines.push(`คำเตือน: ยังมี ${counts.unreviewed} ครั้งที่ยังไม่ได้ตรวจ ค่ายังเป็นค่าประมาณอัตโนมัติ`);
+    if (!state.ds.labels.length) lines.push("คำเตือน: ไม่พบ labels.csv ในโฟลเดอร์ที่เลือก");
+    if (!state.ds.manifests.length) lines.push("คำเตือน: ไม่พบ manifest.csv ในโฟลเดอร์ที่เลือก");
+    $("summaryHead").textContent = lines.join("\n");
+    const line = (cells, tag) => {
+      const tr = document.createElement("tr");
+      for (const text of cells) {
+        const cell = document.createElement(tag);
+        cell.textContent = text;
+        tr.append(cell);
+      }
+      return tr;
+    };
+    $("summaryTable").replaceChildren(
+      line(["ไฟล์", "ท่า", "เดิม (s)", "ใหม่ (s)", "การเปลี่ยนแปลง"], "th"),
+      ...rows.map((r) => line([r.name, r.activity, r.before, r.after, r.what], "td")));
+    $("summary").showModal();
+    $("summaryCancel").focus();
+  }
+
+  async function exportAll() {
+    const n = state.pending.size;
+    // The picker must be the first thing after the click, or the browser refuses to open it.
+    let parent;
+    try {
+      parent = await window.showDirectoryPicker({ mode: "readwrite" });
+    } catch (error) {
+      if (error.name !== "AbortError") notice([`เปิดโฟลเดอร์ไม่ได้: ${error.message}`]);
+      return;
+    }
+    $("summary").close();
+    if (!n || state.busy) return;
+    const name = Core.exportName(state.root.name, new Date());
+    state.busy = true;
+    refresh();
+    notice(["กำลัง export... ห้ามปิดหน้านี้"]);
+    try {
+      const result = await Core.exportDataset(state.root, parent, name, state.pending);
+      if (result.failed.length) {
+        notice([`Export ไม่ครบ โฟลเดอร์ ${name} ใช้ไม่ได้ ให้ลบแล้วลองใหม่`,
+          ...result.failed.map((f) => `ไม่สำเร็จ ${f.path}: ${f.error}`)]);
+      } else {
+        // Carry on in the copy, so later edits never touch the original by surprise.
+        const path = state.current?.path;
+        state.root = result.dir;
+        state.ds = result.ds;
+        state.pending.clear();
+        state.orphans = [];
+        state.signals.clear();
+        const take = state.ds.takes.find((t) => t.path === path);
+        state.current = null;
+        if (take) select(take);
+        notice([`Export สำเร็จ: ${parent.name}/${name} (แก้ ${result.saved.length} รายการ) ต้นฉบับไม่ถูกแก้`,
+          `ตอนนี้กำลังทำงานกับโฟลเดอร์ใหม่ ${name}`, ...result.warnings]);
+      }
+    } catch (error) {
+      notice([`Export ไม่สำเร็จ: ${error.message}`]);
+    }
+    state.busy = false;
+    refresh();
+  }
+
+  const NO_PICKER = "เบราว์เซอร์นี้เขียนไฟล์ในโฟลเดอร์ไม่ได้ กรุณาเปิดไฟล์นี้ด้วย Google Chrome หรือ Microsoft Edge";
+
+  async function pickFolder() {
+    if (!window.showDirectoryPicker) { notice([NO_PICKER]); return null; }
+    try {
+      return await window.showDirectoryPicker({ mode: "readwrite" });
+    } catch (error) {
+      if (error.name !== "AbortError") notice([`เปิดโฟลเดอร์ไม่ได้: ${error.message}`]);
+      return null;
+    }
+  }
+
+  async function newProject() {
+    const root = await pickFolder();
+    if (!root) return;
+    const projects = await store.all().catch(() => []);
+    for (const project of projects) {
+      // One folder, one project, so two drafts can never overwrite each other's work.
+      if (await project.root.isSameEntry?.(root)) return openProject(project);
+    }
+    const name = prompt("ชื่อโปรเจกต์", root.name || "dataset");
+    if (name === null) return;
+    openProject({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+                  name: name.trim() || root.name || "dataset", root, draft: [] });
+  }
+
+  async function relink(project) {
+    const root = await pickFolder();
+    if (root) openProject({ ...project, root });
+  }
+
+  async function openProject(project) {
+    if (state.busy) return;
+    try {
+      // Must be asked for directly from the click that opened the project.
+      const options = { mode: "readwrite" };
+      if (project.root.queryPermission && await project.root.queryPermission(options) !== "granted" &&
+          await project.root.requestPermission(options) !== "granted") {
+        return notice(["ยังไม่ได้อนุญาตให้แก้ไขไฟล์ในโฟลเดอร์ กดเปิดอีกครั้งแล้วกดอนุญาต"]);
+      }
+    } catch (error) {
+      return notice([`เปิดโฟลเดอร์ไม่ได้: ${error.message}`]);
+    }
+    notice(["กำลังอ่านข้อมูล..."]);
+    let ds;
+    try {
+      ds = await Core.scanDataset(project.root);
+    } catch (error) {
+      return notice([`อ่านโฟลเดอร์ไม่สำเร็จ: ${error.message}`,
+        "ถ้าย้ายหรือเปลี่ยนชื่อโฟลเดอร์ ให้กด \"เปลี่ยนโฟลเดอร์\" ที่โปรเจกต์นั้น"]);
+    }
+    const draft = Core.restoreDraft(ds, project.draft ?? []);
+    state.project = project;
+    state.root = project.root;
+    state.ds = ds;
+    state.pending = draft.pending;
+    state.orphans = draft.orphans;
+    state.stored = "";
+    state.current = null;
+    state.signals.clear();
+    state.levels.clear();
+    fill($("fVolunteer"), "อาสาสมัครทุกคน", ds.takes.map((t) => [t.meta.volunteer, t.meta.volunteer]));
+    fill($("fActivity"), "ทุกท่า", ds.takes.map((t) => [t.meta.activity, t.meta.activity_name ?? t.meta.activity]));
+    $("fStatus").value = "";
+
+    const lines = [...ds.problems];
+    if (!ds.takes.length) lines.push("ไม่พบไฟล์ข้อมูลในโฟลเดอร์นี้");
+    else {
+      if (!ds.labels.length) lines.push("ไม่พบ labels.csv: ถ้า dataset มีไฟล์นี้ ให้เลือกโฟลเดอร์รากที่มีไฟล์อยู่");
+      if (!ds.manifests.length) lines.push("ไม่พบ manifest.csv ของ session");
+    }
+    if (draft.pending.size) lines.push(`กู้งานค้าง ${draft.pending.size} รายการ ยังไม่ได้เขียนลงไฟล์`);
+    if (draft.changed.length) {
+      lines.push(`คำเตือน: ไฟล์ถูกแก้จากที่อื่นหลังทำค้างไว้ ตรวจก่อนบันทึก: ${draft.changed.join(", ")}`);
+    }
+    if (draft.orphans.length) {
+      lines.push(`ไม่พบไฟล์ของงานค้าง ${draft.orphans.length} รายการ (ยังเก็บไว้): ` +
+        draft.orphans.map((o) => o.path).join(", "));
+    }
+    notice(lines);
+    const first = ds.takes.find((t) => t.path === project.currentPath) ?? ds.takes.find(editable) ?? ds.takes[0];
+    if (first) select(first);
+    else refresh();
+  }
+
+  async function removeProject(project) {
+    const n = project.draft?.length ?? 0;
+    const lost = n ? `\nการแก้ไขที่ยังไม่บันทึก ${n} รายการจะหายถาวร กู้คืนไม่ได้` : "";
+    if (!confirm(`ลบโปรเจกต์ "${project.name}" ออกจากรายการ? ไฟล์ dataset ไม่ถูกลบ${lost}`)) return;
+    await store.remove(project.id);
+    showHome();
+  }
+
+  async function goHome() {
+    if (state.busy) return;
+    await persist();
+    if (state.storeFailed) return;
+    state.project = state.ds = state.root = state.current = null;
+    state.pending = new Map();
+    state.orphans = [];
+    notice([]);
+    showHome();
+  }
+
+  async function showHome() {
+    refresh();
+    let projects = [];
+    try {
+      projects = await store.all();
+    } catch (error) {
+      notice([`อ่านรายการโปรเจกต์ไม่ได้: ${error.message}`]);
+    }
+    const button = (text, action, kind = "") => {
+      const b = document.createElement("button");
+      b.textContent = text;
+      b.className = kind;
+      b.onclick = action;
+      return b;
+    };
+    $("projects").replaceChildren(...projects.sort((a, b) => b.updated - a.updated).map((project) => {
+      const card = document.createElement("div");
+      card.className = "project";
+      const info = document.createElement("div");
+      const title = document.createElement("strong");
+      title.textContent = project.name;
+      const detail = document.createElement("div");
+      detail.className = "muted";
+      detail.textContent = `โฟลเดอร์ ${project.folder || "-"} · ตรวจแล้ว ${project.done}/${project.total}` +
+        ` · รอบันทึก ${project.draft.length} · ล่าสุด ${new Date(project.updated).toLocaleString("th-TH")}`;
+      info.append(title, detail);
+      card.append(info, button("ทำต่อ", () => openProject(project), "primary"),
+        button("เปลี่ยนโฟลเดอร์", () => relink(project)),
+        button("ลบ", () => removeProject(project), "danger"));
+      return card;
+    }));
+    if (!projects.length) $("projects").textContent = "ยังไม่มีโปรเจกต์";
+  }
+
+  function fill(box, all, pairs) {
+    box.replaceChildren(new Option(all, ""));
+    for (const [value, label] of new Map(pairs)) box.add(new Option(label, value));
+  }
+
+  // ---------------------------------------------------------------- drawing
+  async function loadSignal(take) {
+    if (!state.signals.has(take.path)) {
+      let signal;
+      try {
+        if (!take.csv) throw new Error("ไม่มีไฟล์ CSV ของครั้งนี้");
+        signal = Core.parseSignal(await Core.readText(take.csv), take.meta.t_start);
+        signal.motion = Core.motionCurve(signal);
+      } catch (error) {
+        signal = { error: error.message };
+      }
+      state.signals.set(take.path, signal);
+      if (state.signals.size > 30) state.signals.delete(state.signals.keys().next().value);
+    }
+    if (state.current === take) refresh();
+  }
+
+  const VIRIDIS = [[68, 1, 84], [59, 82, 139], [33, 145, 140], [94, 201, 98], [253, 231, 37]];
+  // Dark in the middle: only what changed lights up.
+  const DIVERGING = [[90, 190, 255], [30, 90, 170], [28, 31, 37], [185, 60, 50], [255, 170, 80]];
+
+  function heatmap({ t }, values, duration, stops, low, high) {
+    const width = Math.min(Math.round(duration * 100), 4000);
+    const image = document.createElement("canvas");
+    image.width = width;
+    image.height = 52;
+    const context = image.getContext("2d");
+    const pixels = context.createImageData(width, 52);
+    let row = 0;
+    for (let x = 0; x < width; x++) {
+      while (row + 1 < t.length && t[row + 1] <= (x / width) * duration) row++;
+      for (let y = 0; y < 52; y++) {
+        const v = Math.min(Math.max((values[row][y] - low) / (high - low), 0), 1) * (stops.length - 1);
+        const i = Math.min(Math.floor(v), stops.length - 2);
+        const at = (y * width + x) * 4;
+        for (let c = 0; c < 3; c++) pixels.data[at + c] = stops[i][c] + (stops[i + 1][c] - stops[i][c]) * (v - i);
+        pixels.data[at + 3] = 255;
+      }
+    }
+    context.putImageData(pixels, 0, 0);
+    return image;
+  }
+
+  const percentile = (values, p) => values.flat().sort((a, b) => a - b)[Math.floor(values.length * 52 * p)] || 1;
+
+  // Median level of the take's baseline; read once per baseline file.
+  function levelOf(take) {
+    const baseline = Core.findBaseline(state.ds, take);
+    if (!baseline?.csv) {
+      const why = take.meta.baseline_file ? "ไม่พบไฟล์ baseline ในโฟลเดอร์นี้" : "ครั้งนี้ไม่มี baseline_file";
+      return { error: why };
+    }
+    let found = state.levels.get(baseline.path);
+    if (!found) {
+      found = { loading: true };
+      state.levels.set(baseline.path, found);
+      Core.readText(baseline.csv)
+        .then((text) => Core.medianLevel(Core.parseSignal(text, baseline.meta.t_start)))
+        .then((level) => ({ level }), (error) => ({ error: `อ่าน baseline ไม่ได้: ${error.message}` }))
+        .then((result) => {
+          state.levels.set(baseline.path, { ...result, name: baseline.path.split("/").pop().replace(/\.json$/, "") });
+          if (state.project) refresh();
+        });
+    }
+    return found;
+  }
+
+  // Fixed scale, so takes can be compared with each other (same as the team's figures).
+  const BACKGROUND_RANGE = 10;
+
+  function imageOf(signal, duration, take) {
+    const background = state.background ? levelOf(take) : null;
+    if (background?.level) {
+      signal.subtracted ??= heatmap(signal, Core.subtractLevel(signal.amp, background.level), duration,
+                                    DIVERGING, -BACKGROUND_RANGE, BACKGROUND_RANGE);
+      return signal.subtracted;
+    }
+    if (!state.changeView) {
+      signal.image ??= heatmap(signal, signal.amp, duration, VIRIDIS, 0, percentile(signal.amp, 0.98));
+      return signal.image;
+    }
+    if (!signal.changes) {
+      const d = Core.deviation(signal);
+      // At least 3 amplitude units, so a take with no movement stays dark.
+      const limit = Math.max(percentile(d.map((r) => r.map(Math.abs)), 0.98), 3);
+      signal.changes = heatmap(signal, d, duration, DIVERGING, -limit, limit);
+    }
+    return signal.changes;
+  }
+
+  const canvas = $("plot");
+  const plotWidth = () => canvas.clientWidth - PAD.left - PAD.right;
+  const xOf = (time) => PAD.left + (time / state.current.meta.duration_s) * plotWidth();
+  const timeAt = (x) => {
+    const duration = state.current.meta.duration_s;
+    return Math.min(Math.max(((x - PAD.left) / plotWidth()) * duration, 0), duration);
+  };
+
+  function draw() {
+    const take = state.current;
+    if (!take || !canvas.clientWidth) return;
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = canvas.clientWidth * ratio;
+    canvas.height = canvas.clientHeight * ratio;
+    const g = canvas.getContext("2d");
+    g.scale(ratio, ratio);
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    const duration = take.meta.duration_s;
+    const curveTop = PAD.top + HEAT + 10;
+    const curveBottom = height - PAD.bottom;
+    g.font = "12px system-ui, sans-serif";
+    const signal = state.signals.get(take.path);
+
+    const auto = take.meta.quality;
+    if (auto?.action_start_s != null) {
+      g.fillStyle = "#3a3f4a";
+      g.fillRect(xOf(auto.action_start_s), curveTop, xOf(auto.action_end_s) - xOf(auto.action_start_s), curveBottom - curveTop);
+    }
+    if (signal?.motion) {
+      g.imageSmoothingEnabled = false;
+      g.drawImage(imageOf(signal, duration, take), PAD.left, PAD.top, plotWidth(), HEAT);
+      const still = [...signal.motion].sort((a, b) => a - b)[Math.floor(signal.motion.length * 0.25)];
+      // At least four times the still level, so noise alone does not fill the plot.
+      const top = Math.max(...signal.motion, still * 4, 1e-6);
+      const stillY = curveBottom - (still / top) * (curveBottom - curveTop);
+      g.setLineDash([3, 5]);
+      g.strokeStyle = "#7d8594";
+      g.beginPath();
+      g.moveTo(PAD.left, stillY);
+      g.lineTo(width - PAD.right, stillY);
+      g.stroke();
+      g.setLineDash([]);
+      g.beginPath();
+      signal.t.forEach((time, i) => {
+        const x = xOf(Math.min(Math.max(time, 0), duration));
+        const y = curveBottom - (signal.motion[i] / top) * (curveBottom - curveTop);
+        i ? g.lineTo(x, y) : g.moveTo(x, y);
+      });
+      g.strokeStyle = "#6cb2ff";
+      g.lineWidth = 1.5;
+      g.stroke();
+    } else {
+      g.fillStyle = "#9aa1ad";
+      g.fillText(signal?.error ?? "กำลังอ่านสัญญาณ...", PAD.left + 10, PAD.top + 20);
+    }
+
+    const w = windowOf(take);
+    if (editable(take) && w.start !== null) {
+      const x0 = xOf(w.start);
+      const x1 = xOf(w.end);
+      g.fillStyle = "rgba(255, 140, 40, 0.24)";
+      g.fillRect(x0, PAD.top, x1 - x0, curveBottom - PAD.top);
+      g.fillStyle = "#ff8a2a";
+      for (const x of [x0, x1]) g.fillRect(x - 2, PAD.top, 4, curveBottom - PAD.top);
+    }
+    if (take.meta.cue) {
+      g.setLineDash([5, 4]);
+      g.strokeStyle = "#ff4d7a";
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(xOf(take.meta.cue.offset_s), PAD.top);
+      g.lineTo(xOf(take.meta.cue.offset_s), curveBottom);
+      g.stroke();
+      g.setLineDash([]);
+    }
+
+    g.fillStyle = "#9aa1ad";
+    g.textAlign = "center";
+    const every = duration > 30 ? 10 : 1;
+    for (let s = 0; s <= duration; s += every) g.fillText(`${s}`, xOf(s), height - 6);
+    g.textAlign = "left";
+    g.fillText("sub", 6, PAD.top + 12);
+    g.fillText("motion", 4, curveTop + 12);
+    g.strokeStyle = "#343945";
+    g.lineWidth = 1;
+    g.strokeRect(PAD.left, curveTop, width - PAD.left - PAD.right, curveBottom - curveTop);
+  }
+
+  let drag = null;
+  canvas.addEventListener("pointerdown", (event) => {
+    const take = state.current;
+    if (!take || !editable(take) || state.busy) return;
+    const w = windowOf(take);
+    const x = event.offsetX;
+    const near = (time) => time !== null && Math.abs(xOf(time) - x) <= 8;
+    const kind = near(w.start) ? "start" : near(w.end) ? "end"
+      : w.start !== null && x > xOf(w.start) && x < xOf(w.end) ? "move" : "new";
+    drag = { kind, from: timeAt(x), window: w, x, moved: false };
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (!drag) return;
+    // A click that jitters by a few pixels must not change the window.
+    if (!drag.moved && Math.abs(event.offsetX - drag.x) < 6) return;
+    drag.moved = true;
+    const { kind, from, window: w } = drag;
+    const duration = state.current.meta.duration_s;
+    const time = Core.snap(timeAt(event.offsetX));
+    if (kind === "start") setWindow(state.current, Math.min(time, w.end - 0.05), w.end);
+    else if (kind === "end") setWindow(state.current, w.start, Math.max(time, w.start + 0.05));
+    else if (kind === "move") {
+      const moved = Core.shiftWindow(w.start, w.end, Core.snap(timeAt(event.offsetX) - from), duration);
+      setWindow(state.current, moved.start, moved.end);
+    } else {
+      const [a, b] = [Core.snap(from), time].sort((p, q) => p - q);
+      if (b > a) setWindow(state.current, a, b);
+    }
+  });
+  canvas.addEventListener("pointerup", () => { drag = null; });
+  canvas.addEventListener("pointercancel", () => { drag = null; });
+
+  // ---------------------------------------------------------------- page
+  function refresh() {
+    const home = !state.project;
+    $("home").hidden = !home;
+    $("appName").hidden = !home;
+    $("tools").hidden = home;
+    document.querySelector("main").hidden = home;
+    $("projectName").textContent = state.project?.name ?? "";
+    persist();
+    const takes = state.ds?.takes ?? [];
+    $("list").replaceChildren(...visible().map((take) => {
+      const item = document.createElement("div");
+      const [kind, text] = status(take);
+      item.className = "item" + (take === state.current ? " current" : "") + (kind === "pending" ? " edited" : "") +
+        (editable(take) && !windowOf(take).train ? " excluded" : "");
+      const name = document.createElement("span");
+      name.textContent = take.path.split("/").pop().replace(/\.json$/, "");
+      const mark = document.createElement("small");
+      mark.textContent = text;
+      item.append(name, mark);
+      item.title = take.path;
+      item.onclick = () => select(take);
+      return item;
+    }));
+    const actions = takes.filter(editable);
+    const done = actions.filter((t) => reviewed(t) || state.pending.has(t.path)).length;
+    $("progress").textContent = actions.length ? `ตรวจแล้ว ${done}/${actions.length}` : "";
+    $("saveAll").textContent = `บันทึกทับไฟล์เดิม (${state.pending.size})`;
+    $("export").textContent = `Export เป็นโฟลเดอร์ใหม่ (${state.pending.size})`;
+    for (const id of ["saveAll", "export", "cancelAll"]) $(id).disabled = !state.pending.size || state.busy;
+    $("goHome").disabled = state.busy;
+
+    const take = state.current;
+    $("editor").hidden = !take;
+    $("empty").hidden = Boolean(take);
+    if (!take) return;
+    const m = take.meta;
+    const w = windowOf(take);
+    $("title").textContent = `${m.volunteer} · ${m.activity_name ?? m.activity} · ครั้งที่ ${m.trial ?? "-"}`;
+    $("subtitle").textContent = `${take.path} · ${status(take)[1]}` +
+      (editable(take) ? "" : " · ข้อมูลนี้ไม่มีท่า จึงแก้กรอบไม่ได้");
+    for (const [id, value] of [["start", w.start], ["end", w.end]]) {
+      const box = $(id);
+      if (document.activeElement !== box) box.value = value ?? "";
+      box.disabled = !editable(take) || w.start === null;
+      box.max = m.duration_s;
+    }
+    $("length").textContent = w.start === null ? "ยังไม่มีกรอบ" : `ยาว ${Core.round2(w.end - w.start)} s`;
+    $("create").hidden = !editable(take) || w.start !== null;
+    $("confirm").disabled = !editable(take);
+    $("restore").disabled = !state.pending.has(take.path);
+    $("exclude").disabled = !editable(take) || state.busy;
+    $("exclude").textContent = editable(take) && !w.train ? "✕ ไม่ใช้ฝึกอยู่ (กดเพื่อใช้ฝึก)" : "ไม่ใช้ฝึก";
+    $("exclude").classList.toggle("on", editable(take) && !w.train);
+    $("view").textContent = state.changeView ? "heatmap: ความเปลี่ยนแปลง" : "heatmap: ค่าสัญญาณ";
+    const background = state.background ? levelOf(take) : null;
+    $("background").textContent = `ลบพื้นหลัง: ${state.background ? "เปิด" : "ปิด"} (B)`;
+    $("background").setAttribute("aria-pressed", String(state.background));
+    $("background").classList.toggle("on", state.background);
+    $("view").disabled = Boolean(background?.level);
+    $("legend").hidden = !background;
+    if (background) {
+      $("legend").textContent = background.level
+        ? `ลบพื้นหลังด้วย ${background.name}: ฟ้า = ต่ำกว่าห้องว่าง, มืด = เท่าห้องว่าง, ส้ม = สูงกว่า (สเกล ±${BACKGROUND_RANGE})`
+        : background.error ? `ลบพื้นหลังไม่ได้ (${background.error}) กำลังแสดง heatmap ปกติ`
+        : "กำลังอ่านไฟล์ baseline...";
+    }
+    const signal = state.signals.get(take.path);
+    const strength = editable(take) && signal?.motion
+      ? Core.windowStrength(signal.t, signal.motion, w.start, w.end) : null;
+    $("weak").hidden = strength === null || strength >= Core.WEAK;
+    if (!$("weak").hidden) {
+      $("weak").textContent = `ในกรอบแทบไม่ต่างจากระดับนิ่ง (x${strength.toFixed(1)}) ` +
+        "ลองดู heatmap แบบความเปลี่ยนแปลง ถ้าไม่เห็นท่าให้พิจารณาตั้งเป็น \"ไม่ใช้ฝึก\"";
+    }
+    showMeta(take);
+    draw();
+  }
+
+  function showMeta(take) {
+    const m = take.meta;
+    const q = m.quality ?? {};
+    const rows = [
+      ["รหัสอาสาสมัคร", m.volunteer],
+      ["ท่า", `${m.activity_name ?? ""} (${m.activity})`],
+      ["วิธีทำท่า", m.activity_desc],
+      ["label", m.label],
+      ["ใช้ฝึก (train)", m.train === false ? "ไม่ใช้" : "ใช้"],
+      ["ห้อง", m.room_name ?? m.room],
+      ["session", m.session],
+      ["เวลาอัด", m.recorded_at],
+      ["ความยาว (s)", m.duration_s],
+      ["เวลาให้สัญญาณ (s)", m.cue?.offset_s],
+      ["ค่าที่โปรแกรมอัดประมาณ (s)", q.action_start_s == null ? "ไม่มี" : `${q.action_start_s} - ${q.action_end_s}`],
+      ["action_times", m.action_times],
+      ["คุณภาพ", q.verdict],
+      ["rate (Hz) / เฟรมหาย (%) / RSSI", `${q.rate_hz ?? "-"} / ${q.air_loss_pct ?? "-"} / ${q.rssi_median ?? "-"}`],
+      ["motion_ratio", q.motion_ratio],
+      ["คำเตือน", (q.warnings ?? []).join(", ")],
+      ["หมายเหตุ", m.note],
+    ];
+    $("meta").replaceChildren(...rows.map(([key, value]) => {
+      const tr = document.createElement("tr");
+      for (const text of [key, value ?? "-"]) {
+        const td = document.createElement("td");
+        td.textContent = text === "" ? "-" : text;
+        tr.append(td);
+      }
+      return tr;
+    }));
+  }
+
+  function typed(id) {
+    const take = state.current;
+    const w = { ...windowOf(take), [id]: $(id).value === "" ? NaN : Number($(id).value) };
+    const error = Core.checkWindow(w.start, w.end, take.meta.duration_s);
+    notice(error ? [error] : []);
+    $(id).blur();
+    if (error) refresh();
+    else setWindow(take, w.start, w.end);
+  }
+
+  $("newProject").onclick = newProject;
+  $("goHome").onclick = goHome;
+  $("saveAll").onclick = save;
+  $("export").onclick = showSummary;
+  $("summaryOk").onclick = exportAll;
+  $("summaryCancel").onclick = () => $("summary").close();
+  $("exclude").onclick = () => {
+    const w = windowOf(state.current);
+    change(state.current, { ...w, train: !w.train });
+  };
+  $("view").onclick = () => { state.changeView = !state.changeView; refresh(); };
+  const toggleBackground = () => { state.background = !state.background; refresh(); };
+  $("background").onclick = toggleBackground;
+  $("cancelAll").onclick = discardAll;
+  $("prev").onclick = () => step(-1);
+  $("next").onclick = () => step(1);
+  $("confirm").onclick = confirmTake;
+  $("restore").onclick = () => { state.pending.delete(state.current.path); refresh(); };
+  $("create").onclick = () => {
+    const start = state.current.meta.cue.offset_s;
+    setWindow(state.current, start, Math.min(start + 1.5, state.current.meta.duration_s));
+  };
+  $("start").onchange = () => typed("start");
+  $("end").onchange = () => typed("end");
+  for (const id of ["fVolunteer", "fActivity", "fStatus"]) {
+    $(id).onchange = () => {
+      $(id).blur();
+      const shown = visible();
+      if (shown.length && !shown.includes(state.current)) select(shown[0]);
+      else refresh();
+    };
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (!state.project) return;
+    // While the summary is open, keys belong to the dialog.
+    if ($("summary").open) {
+      if ((event.ctrlKey || event.metaKey) && event.code === "KeyS") event.preventDefault();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.code === "KeyS") {
+      event.preventDefault();
+      document.activeElement?.blur();
+      return save();
+    }
+    if (["INPUT", "SELECT"].includes(event.target.tagName) || event.ctrlKey || event.metaKey) return;
+    if (event.code === "KeyB" && !event.altKey) return toggleBackground();
+    if (event.key === "Enter") {
+      event.preventDefault();
+      return confirmTake();
+    }
+    const direction = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+    if (!direction) return;
+    event.preventDefault();
+    const sideways = event.key === "ArrowLeft" || event.key === "ArrowRight";
+    if (event.shiftKey) { if (sideways) nudge(direction * 0.05, 0); }
+    else if (event.altKey) { if (sideways) nudge(0, direction * 0.05); }
+    else step(direction);
+  });
+  window.addEventListener("resize", draw);
+  window.addEventListener("beforeunload", (event) => {
+    // The draft is already stored; only warn if that failed or files are being written.
+    if (state.busy || (state.storeFailed && state.pending.size)) event.preventDefault();
+  });
+  navigator.storage?.persist?.();
+  showHome();
+})();
+</script>
+</body>
+</html>

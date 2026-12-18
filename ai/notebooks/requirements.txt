@@ -1,0 +1,8 @@
+numpy
+scipy
+pyserial==3.5
+torch==2.9.0
+torchvision==0.24.0
+pandas
+matplotlib
+ipykernel

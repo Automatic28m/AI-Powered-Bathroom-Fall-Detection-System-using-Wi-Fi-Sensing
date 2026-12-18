@@ -13,6 +13,14 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest==9.2.0", "ruff==0.17.6"]
 
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+# only the service is a package; training_nitro and notebooks are run in place
+[tool.setuptools.packages.find]
+include = ["service*"]
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]

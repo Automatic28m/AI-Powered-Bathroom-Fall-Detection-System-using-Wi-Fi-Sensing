@@ -27,6 +27,9 @@ class Store(Protocol):
 
     def sent_last_day(self, channel: str) -> int: ...
 
+    def undelivered(self, since: datetime) -> list[int]:
+        """Events detected after `since` with no delivery recorded, oldest first."""
+
     def record(self, event_id: int, account_id: int, channel: str, error: str | None) -> None: ...
 
 

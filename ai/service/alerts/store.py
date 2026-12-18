@@ -35,6 +35,13 @@ class MemoryStore:
         since = datetime.now(UTC) - timedelta(days=1)
         return sum(d[2] == channel and d[3] is None and d[4] > since for d in self.deliveries)
 
+    def undelivered(self, since):
+        done = {d[0] for d in self.deliveries}
+        missed = [
+            a for a in self.alerts.values() if a.detected_at > since and a.event_id not in done
+        ]
+        return [a.event_id for a in sorted(missed, key=lambda a: a.detected_at)]
+
     def record(self, event_id, account_id, channel, error):
         self.deliveries.append((event_id, account_id, channel, error, datetime.now(UTC)))
 
@@ -43,15 +50,30 @@ class PostgresStore:
     """The tables created by web/prisma. Only alert_deliveries is written."""
 
     def __init__(self, url: str):
-        import psycopg  # only needed with a database
-
-        self.connection = psycopg.connect(url, autocommit=True)
+        # Prisma adds ?schema=public, which PostgreSQL itself does not know
+        self.url = url.split("?schema=")[0]
+        self.connection = None  # opened on first use, reopened after the server went away
 
     def close(self):
-        self.connection.close()
+        if self.connection is not None:
+            self.connection.close()
+            self.connection = None
+
+    def execute(self, query: str, params=()):
+        import psycopg  # only needed with a database
+
+        for last_try in (False, True):
+            try:
+                if self.connection is None or self.connection.closed:
+                    self.connection = psycopg.connect(self.url, autocommit=True, connect_timeout=5)
+                return self.connection.execute(query, params)
+            except psycopg.OperationalError:
+                self.close()
+                if last_try:
+                    raise
 
     def _rows(self, query: str, *params):
-        return self.connection.execute(query, params).fetchall()
+        return self.execute(query, params).fetchall()
 
     def alert(self, event_id):
         rows = self._rows(
@@ -106,8 +128,18 @@ class PostgresStore:
             channel,
         )[0][0]
 
+    def undelivered(self, since):
+        rows = self._rows(
+            """SELECT e.id FROM fall_events e
+               WHERE e.detected_at > %s
+                 AND NOT EXISTS (SELECT 1 FROM alert_deliveries d WHERE d.fall_event_id = e.id)
+               ORDER BY e.detected_at""",
+            since,
+        )
+        return [row[0] for row in rows]
+
     def record(self, event_id, account_id, channel, error):
-        self.connection.execute(
+        self.execute(
             """INSERT INTO alert_deliveries
                    (fall_event_id, account_id, channel, status, sent_at, error)
                VALUES (%s, %s, %s, %s::"AlertStatus", CASE WHEN %s THEN now() END, %s)""",

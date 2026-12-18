@@ -6,6 +6,7 @@ from email import message_from_bytes, policy
 
 import pytest
 
+from service.alerts import AlertService, api
 from service.alerts.channels import EmailChannel, PermanentError, build_email
 from service.alerts.config import Config
 from service.alerts.dispatcher import Dispatcher
@@ -168,3 +169,33 @@ def test_wrong_password_is_reported_once_and_not_retried(monkeypatch):
     assert dispatcher(store, channel).handle(1) == {1: "failed"}
     assert attempts == ["PLAIN"]
     assert "535" in store.deliveries[0][3]
+
+
+def test_notify_sends_in_the_background():
+    store, channel = MemoryStore([event(1)], {7: [ANN]}), Channel()
+    alerts = AlertService(dispatcher(store, channel))
+    future = alerts.notify(1)
+    alerts.close()
+    assert future.result() == {1: "sent"}
+    assert alerts.notify(1) is None  # closed: logged, not raised
+
+
+def test_missing_settings_switch_alerts_off_without_raising(monkeypatch):
+    monkeypatch.setattr(api, "load_env_file", lambda: None)
+    for name in ("DATABASE_URL", "SMTP_USER", "SMTP_FROM", "SMTP_PASS", "SMTP_SECURITY"):
+        monkeypatch.delenv(name, raising=False)
+    alerts = AlertService.from_env()
+    assert not alerts.enabled
+    assert alerts.notify(1) is None and alerts.recover() == 0
+    alerts.close()
+
+
+def test_recover_sends_only_recent_events_nobody_heard_of():
+    now = datetime.now(UTC)
+    old = FallAlert(1, 7, "Bath", "House", now - timedelta(hours=1), 0.9)
+    new = FallAlert(2, 7, "Bath", "House", now - timedelta(minutes=1), 0.9)
+    channel = Channel()
+    alerts = AlertService(dispatcher(MemoryStore([old, new], {7: [ANN]}), channel))
+    assert alerts.recover() == 1
+    alerts.close()
+    assert channel.sent == [(2, 1)]

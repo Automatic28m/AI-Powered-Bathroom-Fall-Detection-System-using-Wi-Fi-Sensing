@@ -23,7 +23,7 @@ export default function HousesManager() {
     { page, pageSize: PAGE_SIZE, q: search },
     'โหลดรายการบ้านไม่สำเร็จ'
   )
-  const [notice, flash] = useNotice()
+  const [notice, flash, closeNotice] = useNotice()
   /** @type {[{ mode: 'create' } | { mode: 'edit', house: HouseItem } | null, Function]} */
   const [form, setForm] = useState(null)
   const [detailId, setDetailId] = useState(/** @type {number | null} */ (null))
@@ -32,8 +32,8 @@ export default function HousesManager() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-[#464255] sm:text-[2rem]">จัดการข้อมูลบ้าน</h1>
-          <p className="mt-1 text-sm text-[#a3a3a3]">เพิ่มบ้าน ดูรายละเอียด และแก้ไขข้อมูลบ้าน</p>
+          <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">จัดการข้อมูลบ้าน</h1>
+          <p className="mt-1 text-sm text-ink-subtle">เพิ่มบ้าน ดูรายละเอียด และแก้ไขข้อมูลบ้าน</p>
         </div>
         <button
           type="button"
@@ -44,10 +44,10 @@ export default function HousesManager() {
         </button>
       </div>
 
-      <Notice notice={notice} />
+      <Notice notice={notice} onClose={closeNotice} />
 
       <div className="sedap-card p-0">
-        <div className="border-b border-[#ebebeb] p-4 sm:p-6">
+        <div className="border-b border-line p-4 sm:p-6">
           <div className="relative">
             <input
               type="search"
@@ -57,13 +57,13 @@ export default function HousesManager() {
               className="sedap-input pr-11"
               aria-label="ค้นหาบ้าน"
             />
-            <Search className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-[#a3a3a3]" />
+            <Search className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-ink-subtle" />
           </div>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="bg-[#f3f2f7]/60 text-xs font-semibold uppercase text-[#464255]">
+            <thead className="bg-subtle/60 text-xs font-semibold uppercase text-ink-muted">
               <tr>
                 <th className={TH}>ชื่อบ้าน</th>
                 <th className={TH}>ที่อยู่</th>
@@ -73,7 +73,7 @@ export default function HousesManager() {
                 <th className={`${TH} text-right`}>จัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#ebebeb]">
+            <tbody className="divide-y divide-line">
               <TableStates
                 colSpan={6}
                 loading={loading}
@@ -82,20 +82,20 @@ export default function HousesManager() {
                 emptyText={search ? 'ไม่พบบ้านที่ตรงกับคำค้นหา' : 'ยังไม่มีบ้านในระบบ'}
               />
               {data.items.map((/** @type {HouseItem} */ h) => (
-                <tr key={h.id} className="hover:bg-[#f3f2f7]/50">
-                  <td className={`${TD} font-semibold text-[#464255]`}>{h.name}</td>
-                  <td className={`${TD} max-w-xs text-[#333333]`}>
+                <tr key={h.id} className="hover:bg-subtle/50">
+                  <td className={`${TD} font-semibold text-ink-muted`}>{h.name}</td>
+                  <td className={`${TD} max-w-xs text-ink`}>
                     <span className="line-clamp-2">{h.address}</span>
                   </td>
-                  <td className={`${TD} text-center text-[#333333]`}>{h.bathroomCount}</td>
-                  <td className={`${TD} text-center text-[#333333]`}>{h.userCount}</td>
-                  <td className={`${TD} text-[#a3a3a3]`}>{formatDate(h.createdAt)}</td>
+                  <td className={`${TD} text-center text-ink`}>{h.bathroomCount}</td>
+                  <td className={`${TD} text-center text-ink`}>{h.userCount}</td>
+                  <td className={`${TD} text-ink-subtle`}>{formatDate(h.createdAt)}</td>
                   <td className={`${TD} text-right`}>
                     <div className="inline-flex gap-1">
                       <button
                         type="button"
                         onClick={() => setDetailId(h.id)}
-                        className="inline-flex size-9 items-center justify-center rounded-[10px] text-[#2d9cdb] transition-colors hover:bg-[#2d9cdb]/15"
+                        className="inline-flex size-9 items-center justify-center rounded-[10px] text-info transition-colors hover:bg-info/15"
                         aria-label={`ดูรายละเอียด ${h.name}`}
                         title="ดูรายละเอียด"
                       >
@@ -104,7 +104,7 @@ export default function HousesManager() {
                       <button
                         type="button"
                         onClick={() => setForm({ mode: 'edit', house: h })}
-                        className="inline-flex size-9 items-center justify-center rounded-[10px] text-[#00b074] transition-colors hover:bg-[#00b074]/15"
+                        className="inline-flex size-9 items-center justify-center rounded-[10px] text-primary-strong transition-colors hover:bg-primary/15"
                         aria-label={`แก้ไข ${h.name}`}
                         title="แก้ไข"
                       >

@@ -2,9 +2,9 @@
 import { formatDate } from '@/lib/format'
 
 const STYLES = {
-  ok: { label: 'ปกติ', className: 'bg-[#00b074]/15 text-[#009663]' },
-  due: { label: 'ควรปรับเทียบใหม่', className: 'bg-[#f7c604]/20 text-[#a68500]' },
-  never: { label: 'ยังไม่ได้ปรับเทียบ', className: 'bg-[#d0d6de]/40 text-[#5e6c93]' },
+  ok: { label: 'ปกติ', className: 'bg-primary/15 text-primary-strong' },
+  due: { label: 'ควรปรับเทียบใหม่', className: 'bg-warning/20 text-warning-strong' },
+  never: { label: 'ยังไม่ได้ปรับเทียบ', className: 'bg-line-strong/40 text-secondary' },
 }
 
 /**
@@ -21,7 +21,7 @@ export default function CalibrationBadge({ calibration, showDue = false }) {
         {style.label}
       </span>
       {showDue && calibration.dueAt && (
-        <span className="text-xs text-[#a3a3a3]">
+        <span className="text-xs text-ink-subtle">
           {calibration.status === 'due' ? 'ครบกำหนดเมื่อ' : 'ครบกำหนด'}{' '}
           {formatDate(calibration.dueAt)}
         </span>

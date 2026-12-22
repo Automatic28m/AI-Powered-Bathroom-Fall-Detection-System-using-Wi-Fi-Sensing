@@ -35,7 +35,7 @@ export default function WatchersManager() {
     'โหลดรายการผู้ติดตามไม่สำเร็จ'
   )
   const { houses } = useHouseOptions()
-  const [notice, flash] = useNotice()
+  const [notice, flash, closeNotice] = useNotice()
   /** @type {[{ account: WatcherItem | null } | null, Function]} */
   const [form, setForm] = useState(null)
   /** @type {[{ account: WatcherItem, bathroom: { id: number, name: string } } | null, Function]} */
@@ -72,10 +72,10 @@ export default function WatchersManager() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-[#464255] sm:text-[2rem]">
+          <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">
             กำหนดห้องที่ผู้ใช้งานติดตาม
           </h1>
-          <p className="mt-1 text-sm text-[#a3a3a3]">
+          <p className="mt-1 text-sm text-ink-subtle">
             ผูกผู้ใช้งานกับบ้าน และเลือกห้องน้ำที่ผู้ใช้งานจะได้รับการแจ้งเตือน
           </p>
         </div>
@@ -88,10 +88,10 @@ export default function WatchersManager() {
         </button>
       </div>
 
-      <Notice notice={notice} />
+      <Notice notice={notice} onClose={closeNotice} />
 
       <div className="sedap-card p-0">
-        <div className="flex flex-col gap-3 border-b border-[#ebebeb] p-4 sm:flex-row sm:items-center sm:p-6">
+        <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center sm:p-6">
           <div className="relative flex-1">
             <input
               type="search"
@@ -101,7 +101,7 @@ export default function WatchersManager() {
               className="sedap-input pr-11"
               aria-label="ค้นหาผู้ใช้งาน"
             />
-            <Search className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-[#a3a3a3]" />
+            <Search className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-ink-subtle" />
           </div>
           <select
             value={houseId}
@@ -123,7 +123,7 @@ export default function WatchersManager() {
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] text-left text-sm">
-            <thead className="bg-[#f3f2f7]/60 text-xs font-semibold uppercase text-[#464255]">
+            <thead className="bg-subtle/60 text-xs font-semibold uppercase text-ink-muted">
               <tr>
                 <th className={TH}>ผู้ใช้งาน</th>
                 <th className={TH}>บ้าน</th>
@@ -132,7 +132,7 @@ export default function WatchersManager() {
                 <th className={`${TH} text-right`}>จัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#ebebeb]">
+            <tbody className="divide-y divide-line">
               <TableStates
                 colSpan={5}
                 loading={loading}
@@ -149,30 +149,30 @@ export default function WatchersManager() {
                         {i === 0 && (
                           <>
                             <td className={`${TD} align-top`} rowSpan={rows.length}>
-                              <p className="font-semibold text-[#464255]">{a.username}</p>
-                              <p className="text-xs text-[#a3a3a3]">{a.fullName}</p>
+                              <p className="font-semibold text-ink-muted">{a.username}</p>
+                              <p className="text-xs text-ink-subtle">{a.fullName}</p>
                               {!a.isActive && (
-                                <span className="mt-1 inline-block rounded-full bg-[#d0d6de]/40 px-2 py-0.5 text-xs font-semibold text-[#5e6c93]">
+                                <span className="mt-1 inline-block rounded-full bg-line-strong/40 px-2 py-0.5 text-xs font-semibold text-secondary">
                                   ปิดใช้งาน
                                 </span>
                               )}
                             </td>
-                            <td className={`${TD} align-top text-[#333333]`} rowSpan={rows.length}>
-                              {a.house?.name ?? <span className="text-[#a3a3a3]">ยังไม่ผูกบ้าน</span>}
+                            <td className={`${TD} align-top text-ink`} rowSpan={rows.length}>
+                              {a.house?.name ?? <span className="text-ink-subtle">ยังไม่ผูกบ้าน</span>}
                             </td>
                           </>
                         )}
-                        <td className={`${TD} text-[#333333]`}>
-                          {w ? w.bathroom.name : <span className="text-[#a3a3a3]">—</span>}
+                        <td className={`${TD} text-ink`}>
+                          {w ? w.bathroom.name : <span className="text-ink-subtle">—</span>}
                         </td>
                         <td className={TD}>
                           {w &&
                             (w.alertsEnabled ? (
-                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#009663]">
+                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-strong">
                                 <BellRing className="size-4" /> เปิด
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5e6c93]">
+                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-secondary">
                                 <BellOff className="size-4" /> ปิด
                               </span>
                             ))}
@@ -183,7 +183,7 @@ export default function WatchersManager() {
                               <button
                                 type="button"
                                 onClick={() => setForm({ account: a })}
-                                className="inline-flex size-9 items-center justify-center rounded-[10px] text-[#00b074] transition-colors hover:bg-[#00b074]/15"
+                                className="inline-flex size-9 items-center justify-center rounded-[10px] text-primary-strong transition-colors hover:bg-primary/15"
                                 aria-label={`แก้ไขการจับคู่ของ ${a.username}`}
                                 title="แก้ไขการจับคู่"
                               >
@@ -197,7 +197,7 @@ export default function WatchersManager() {
                                   setRemoveError('')
                                   setRemoving({ account: a, bathroom: w.bathroom })
                                 }}
-                                className="inline-flex size-9 items-center justify-center rounded-[10px] text-[#ff5b5b] transition-colors hover:bg-[#ff5b5b]/15"
+                                className="inline-flex size-9 items-center justify-center rounded-[10px] text-danger transition-colors hover:bg-danger/15"
                                 aria-label={`เลิกจับคู่ ${a.username} กับ ${w.bathroom.name}`}
                                 title="ลบการจับคู่"
                               >

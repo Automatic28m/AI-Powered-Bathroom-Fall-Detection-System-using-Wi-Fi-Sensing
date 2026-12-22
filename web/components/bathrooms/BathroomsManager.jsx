@@ -7,7 +7,7 @@ import Notice, { useNotice } from '@/components/Notice'
 import Pagination from '@/components/Pagination'
 import TableStates, { TD, TH } from '@/components/TableStates'
 import { useHouseOptions } from '@/components/houses/useHouseOptions'
-import { formatDate } from '@/lib/format'
+import { formatDate, formatDateTime } from '@/lib/format'
 import { useDebouncedSearch, useList } from '@/lib/use-list'
 import BathroomFormModal from './BathroomFormModal'
 import CalibrationBadge from './CalibrationBadge'
@@ -26,7 +26,7 @@ export default function BathroomsManager() {
     'โหลดรายการห้องน้ำไม่สำเร็จ'
   )
   const { houses, error: housesError } = useHouseOptions()
-  const [notice, flash] = useNotice()
+  const [notice, flash, closeNotice] = useNotice()
   /** @type {[{ mode: 'create' } | { mode: 'edit', bathroom: BathroomItem } | null, Function]} */
   const [form, setForm] = useState(null)
   const months = /** @type {any} */ (data).recalibrationMonths ?? 6
@@ -35,8 +35,8 @@ export default function BathroomsManager() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-[#464255] sm:text-[2rem]">จัดการข้อมูลห้องน้ำ</h1>
-          <p className="mt-1 text-sm text-[#a3a3a3]">
+          <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">จัดการข้อมูลห้องน้ำ</h1>
+          <p className="mt-1 text-sm text-ink-subtle">
             เพิ่มห้องน้ำ แก้ไข Rx MAC และอัปโหลด baseline (ควรปรับเทียบใหม่ทุก {months} เดือน)
           </p>
         </div>
@@ -51,11 +51,11 @@ export default function BathroomsManager() {
         </button>
       </div>
 
-      <Notice notice={notice} />
-      {housesError && <Notice notice={{ message: housesError, tone: 'error' }} />}
+      <Notice notice={notice} onClose={closeNotice} />
+      {housesError && <Notice inline notice={{ message: housesError, tone: 'error' }} />}
 
       <div className="sedap-card p-0">
-        <div className="flex flex-col gap-3 border-b border-[#ebebeb] p-4 sm:flex-row sm:items-center sm:p-6">
+        <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center sm:p-6">
           <div className="relative flex-1">
             <input
               type="search"
@@ -65,7 +65,7 @@ export default function BathroomsManager() {
               className="sedap-input pr-11"
               aria-label="ค้นหาห้องน้ำ"
             />
-            <Search className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-[#a3a3a3]" />
+            <Search className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-ink-subtle" />
           </div>
           <select
             value={houseId}
@@ -87,7 +87,7 @@ export default function BathroomsManager() {
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-left text-sm">
-            <thead className="bg-[#f3f2f7]/60 text-xs font-semibold uppercase text-[#464255]">
+            <thead className="bg-subtle/60 text-xs font-semibold uppercase text-ink-muted">
               <tr>
                 <th className={TH}>ชื่อห้อง</th>
                 <th className={TH}>บ้าน</th>
@@ -99,7 +99,7 @@ export default function BathroomsManager() {
                 <th className={`${TH} text-right`}>จัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#ebebeb]">
+            <tbody className="divide-y divide-line">
               <TableStates
                 colSpan={8}
                 loading={loading}
@@ -108,23 +108,23 @@ export default function BathroomsManager() {
                 emptyText={search || houseId ? 'ไม่พบห้องน้ำที่ตรงกับเงื่อนไข' : 'ยังไม่มีห้องน้ำในระบบ'}
               />
               {data.items.map((/** @type {BathroomItem} */ b) => (
-                <tr key={b.id} className="hover:bg-[#f3f2f7]/50">
-                  <td className={`${TD} font-semibold text-[#464255]`}>{b.name}</td>
-                  <td className={`${TD} text-[#333333]`}>{b.house.name}</td>
-                  <td className={`${TD} font-mono text-xs text-[#333333]`}>{b.rxMac}</td>
-                  <td className={`${TD} text-[#333333]`}>
+                <tr key={b.id} className="hover:bg-subtle/50">
+                  <td className={`${TD} font-semibold text-ink-muted`}>{b.name}</td>
+                  <td className={`${TD} text-ink`}>{b.house.name}</td>
+                  <td className={`${TD} font-mono text-xs text-ink`}>{b.rxMac}</td>
+                  <td className={`${TD} text-ink`}>
                     {b.lastCalibratedAt ? formatDate(b.lastCalibratedAt) : '—'}
                   </td>
                   <td className={TD}>
                     <CalibrationBadge calibration={b.calibration} showDue />
                   </td>
-                  <td className={`${TD} text-center text-[#333333]`}>{b.watcherCount}</td>
-                  <td className={`${TD} text-[#a3a3a3]`}>{formatDate(b.createdAt)}</td>
+                  <td className={`${TD} text-center text-ink`}>{b.watcherCount}</td>
+                  <td className={`${TD} text-ink-subtle`}>{formatDateTime(b.createdAt)}</td>
                   <td className={`${TD} text-right`}>
                     <button
                       type="button"
                       onClick={() => setForm({ mode: 'edit', bathroom: b })}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 text-xs font-semibold text-[#00b074] transition-colors hover:bg-[#00b074]/15"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 text-xs font-semibold text-primary-strong transition-colors hover:bg-primary/15"
                       aria-label={`แก้ไขหรืออัปโหลด baseline ของ ${b.name}`}
                     >
                       <Pencil className="size-4" /> แก้ไข / Baseline

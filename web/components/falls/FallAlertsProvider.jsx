@@ -3,7 +3,17 @@
 // One SSE connection per browser tab (GET /api/events/stream), shared by the
 // alert banner, the topbar bell and the pages that refresh on a new fall.
 // EventSource reconnects by itself; after a 401 (logged out) it stops.
+// A new fall also plays an alarm, shows a desktop notification and flashes the
+// tab title (lib/alert-effects.js), so it's noticed on another tab too.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  flashTitleWhileHidden,
+  notificationPermission,
+  playAlarm,
+  showFallNotification,
+  SOUND_KEY,
+  unlockAudioOnFirstGesture,
+} from '@/lib/alert-effects'
 
 const MAX_ALERTS = 20
 const BANNER_MAX_AGE_MS = 10 * 60 * 1000
@@ -16,6 +26,10 @@ const BANNER_MAX_AGE_MS = 10 * 60 * 1000
  * @property {(id: number) => void} dismiss
  * @property {() => void} dismissAll
  * @property {(fn: (event: FallEventItem) => void) => () => void} subscribe
+ * @property {boolean} soundOn  play an alarm on a new fall
+ * @property {() => void} toggleSound
+ * @property {'unsupported' | NotificationPermission} notifyPermission
+ * @property {() => void} requestNotify  ask the browser for desktop notifications
  */
 
 const FallAlertsContext = createContext(/** @type {FallAlerts | null} */ (null))
@@ -25,6 +39,22 @@ export function FallAlertsProvider({ children }) {
   const [alerts, setAlerts] = useState(/** @type {FallEventItem[]} */ ([]))
   const [live, setLive] = useState(false)
   const listeners = useRef(new Set())
+  const [soundOn, setSoundOn] = useState(true)
+  const soundRef = useRef(true)
+  const [notifyPermission, setNotifyPermission] = useState(
+    /** @type {'unsupported' | NotificationPermission} */ ('unsupported')
+  )
+
+  // Settings live in the browser, so read them after the first render
+  useEffect(() => {
+    const on = localStorage.getItem(SOUND_KEY) !== 'off'
+    soundRef.current = on
+    setSoundOn(on)
+    setNotifyPermission(notificationPermission())
+    return unlockAudioOnFirstGesture()
+  }, [])
+
+  useEffect(() => flashTitleWhileHidden(alerts.length), [alerts.length])
 
   useEffect(() => {
     const source = new EventSource('/api/events/stream')
@@ -50,6 +80,8 @@ export function FallAlertsProvider({ children }) {
       // happened, not old rows inserted late (e.g. a backfill or the test seed).
       if (Date.now() - new Date(event.detectedAt).getTime() < BANNER_MAX_AGE_MS) {
         setAlerts((list) => [event, ...list.filter((a) => a.id !== event.id)].slice(0, MAX_ALERTS))
+        if (soundRef.current) playAlarm()
+        showFallNotification(event)
       }
       listeners.current.forEach((fn) => fn(event))
     })
@@ -68,9 +100,41 @@ export function FallAlertsProvider({ children }) {
     }
   }, [])
 
+  const toggleSound = useCallback(() => {
+    const on = !soundRef.current
+    soundRef.current = on
+    setSoundOn(on)
+    localStorage.setItem(SOUND_KEY, on ? 'on' : 'off')
+    if (on) playAlarm() // a short preview, so the user knows what it sounds like
+  }, [])
+  const requestNotify = useCallback(() => {
+    if (notificationPermission() !== 'default') return
+    Notification.requestPermission().then(setNotifyPermission, () => {})
+  }, [])
+
   const value = useMemo(
-    () => ({ alerts, live, dismiss, dismissAll, subscribe }),
-    [alerts, live, dismiss, dismissAll, subscribe]
+    () => ({
+      alerts,
+      live,
+      dismiss,
+      dismissAll,
+      subscribe,
+      soundOn,
+      toggleSound,
+      notifyPermission,
+      requestNotify,
+    }),
+    [
+      alerts,
+      live,
+      dismiss,
+      dismissAll,
+      subscribe,
+      soundOn,
+      toggleSound,
+      notifyPermission,
+      requestNotify,
+    ]
   )
   return <FallAlertsContext.Provider value={value}>{children}</FallAlertsContext.Provider>
 }

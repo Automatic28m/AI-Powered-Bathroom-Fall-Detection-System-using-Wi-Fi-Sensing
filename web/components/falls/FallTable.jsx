@@ -36,7 +36,7 @@ export default function FallTable({
     <>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-left text-sm">
-          <thead className="bg-[#f3f2f7]/60 text-xs font-semibold uppercase text-[#464255]">
+          <thead className="bg-subtle/60 text-xs font-semibold uppercase text-ink-muted">
             <tr>
               <th className={TH}>วันเวลา</th>
               {showHouse && <th className={TH}>บ้าน</th>}
@@ -45,7 +45,7 @@ export default function FallTable({
               <th className={`${TH} text-right`}>ภาพ DAPD</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#ebebeb]">
+          <tbody className="divide-y divide-line">
             <TableStates
               colSpan={cols}
               loading={loading}
@@ -54,24 +54,21 @@ export default function FallTable({
               emptyText={emptyText}
             />
             {items.map((e) => (
-              <tr
-                key={e.id}
-                className={newIds.has(e.id) ? 'bg-[#ff5b5b]/10' : 'hover:bg-[#f3f2f7]/50'}
-              >
-                <td className={`${TD} whitespace-nowrap text-[#333333]`}>
+              <tr key={e.id} className={newIds.has(e.id) ? 'bg-danger/10' : 'hover:bg-subtle/50'}>
+                <td className={`${TD} whitespace-nowrap text-ink`}>
                   {formatDateTime(e.detectedAt)}
                   {newIds.has(e.id) && (
-                    <span className="ml-2 inline-flex rounded-full bg-[#ff5b5b]/15 px-2 py-0.5 text-[10px] font-semibold text-[#e64545]">
+                    <span className="ml-2 inline-flex rounded-full bg-danger/15 px-2 py-0.5 text-[10px] font-semibold text-danger-strong">
                       ใหม่
                     </span>
                   )}
                 </td>
                 {showHouse && (
-                  <td className={`${TD} font-semibold text-[#464255]`}>{e.bathroom.house.name}</td>
+                  <td className={`${TD} font-semibold text-ink-muted`}>{e.bathroom.house.name}</td>
                 )}
-                <td className={`${TD} text-[#333333]`}>{e.bathroom.name}</td>
+                <td className={`${TD} text-ink`}>{e.bathroom.name}</td>
                 <td className={TD}>
-                  <span className="inline-flex items-center rounded-full bg-[#ff5b5b]/15 px-3 py-1 text-xs font-semibold text-[#e64545]">
+                  <span className="inline-flex items-center rounded-full bg-danger/15 px-3 py-1 text-xs font-semibold text-danger-strong">
                     พบการล้ม {formatConfidence(e.confidence)}
                   </span>
                 </td>

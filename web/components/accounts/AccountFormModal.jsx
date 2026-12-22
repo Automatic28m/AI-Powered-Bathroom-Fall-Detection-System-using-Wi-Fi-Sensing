@@ -86,10 +86,7 @@ export default function AccountFormModal({ role, onClose, onCreated }) {
     <Modal open={role !== null} title={isUser ? 'เพิ่มบัญชีผู้ใช้งาน' : 'เพิ่มบัญชีผู้ดูแลระบบ'} onClose={close}>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {formError && (
-          <p
-            role="alert"
-            className="rounded-[14px] bg-[#ff5b5b]/15 px-4 py-3 text-sm text-[#e64545]"
-          >
+          <p role="alert" className="rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger-strong">
             {formError}
           </p>
         )}
@@ -99,7 +96,7 @@ export default function AccountFormModal({ role, onClose, onCreated }) {
             <div key={name} className={name === 'address' ? 'sm:col-span-2' : ''}>
               <label
                 htmlFor={`acc-${name}`}
-                className="mb-1.5 block text-xs font-medium text-[#464255]"
+                className="mb-1.5 block text-xs font-medium text-ink-muted"
               >
                 {FIELD_LABELS[name]}
               </label>
@@ -135,13 +132,13 @@ export default function AccountFormModal({ role, onClose, onCreated }) {
                 />
               )}
               {fieldErrors[name] && (
-                <p className="mt-1 text-xs text-[#e64545]">{fieldErrors[name]}</p>
+                <p className="mt-1 text-xs text-danger-strong">{fieldErrors[name]}</p>
               )}
             </div>
           ))}
         </div>
 
-        <p className="text-xs text-[#a3a3a3]">
+        <p className="text-xs text-ink-subtle">
           ชื่อผู้ใช้ใช้ได้เฉพาะ a-z, 0-9, _ และ . (3–30 ตัวอักษร) รหัสผ่านอย่างน้อย 8 ตัวอักษร
         </p>
 

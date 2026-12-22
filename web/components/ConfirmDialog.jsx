@@ -29,11 +29,11 @@ export default function ConfirmDialog({
 }) {
   return (
     <Modal open={open} title={title} onClose={onClose} maxWidth="max-w-md">
-      <div className="text-sm leading-relaxed text-[#464255]">{message}</div>
+      <div className="text-sm leading-relaxed text-ink-muted">{message}</div>
       {error && (
         <p
           role="alert"
-          className="mt-4 rounded-[14px] bg-[#ff5b5b]/15 px-4 py-3 text-sm text-[#e64545]"
+          className="mt-4 rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger-strong"
         >
           {error}
         </p>
@@ -48,7 +48,7 @@ export default function ConfirmDialog({
           disabled={pending}
           className={
             destructive
-              ? 'inline-flex h-11 items-center justify-center rounded-[14px] bg-[#ff5b5b] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#e64545] disabled:opacity-50'
+              ? 'inline-flex h-11 items-center justify-center rounded-full bg-danger px-5 text-sm font-semibold text-on-danger transition-colors hover:bg-danger-strong disabled:opacity-50'
               : 'sedap-btn-primary h-11'
           }
         >

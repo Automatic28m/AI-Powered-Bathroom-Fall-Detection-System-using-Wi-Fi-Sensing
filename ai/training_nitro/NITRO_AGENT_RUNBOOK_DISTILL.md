@@ -134,11 +134,12 @@ Add-Content "$cv\AGENT_LOG.md" "- $(Get-Date -Format s) | <done> | <result> | ne
    git -C $repo status --short
    ```
 
-3. ดึง branch
+3. ดึงโค้ด ใช้ branch `exp/ai-vlm-distill` หาก merge และลบ branch นี้แล้ว ให้ใช้ `develop`
 
    ```powershell
    git -C $repo fetch origin
-   git -C $repo switch exp/ai-vlm-distill
+   $branch = if (git -C $repo ls-remote --heads origin exp/ai-vlm-distill) { "exp/ai-vlm-distill" } else { "develop" }
+   git -C $repo switch $branch
    git -C $repo pull --ff-only
    Test-Path "$repo\ai\training_nitro\vlm_distill.py"
    ```

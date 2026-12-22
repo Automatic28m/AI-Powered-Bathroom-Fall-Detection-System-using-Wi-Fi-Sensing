@@ -1,6 +1,6 @@
 # การทดลองปรับปรุง VLM: ควรฝึกส่วนใดของโมเดล
 
-เอกสารนี้ใช้กับ branch `exp/ai-vlm-vision-lora` และรันบนเครื่อง Acer Nitro ผู้รันอ่านเฉพาะหัวข้อ 4 และ 7 ก็เริ่มงานได้ หากให้ AI agent เป็นผู้รัน ให้ใช้ `NITRO_AGENT_RUNBOOK.md` แทนหัวข้อ 4
+เอกสารนี้ใช้กับ branch `develop` และรันบนเครื่อง Acer Nitro ผู้รันอ่านเฉพาะหัวข้อ 4 และ 7 ก็เริ่มงานได้ หากให้ AI agent เป็นผู้รัน ให้ใช้ `NITRO_AGENT_RUNBOOK.md` แทนหัวข้อ 4
 
 ## 1. ที่มาและคำถามของการทดลอง
 
@@ -89,11 +89,11 @@ A0 ใช้สูตรการฝึกใหม่ ผลของ A0 จึ
 
 ### 4.1 เตรียมเครื่อง
 
-1. ดึง branch
+1. ดึงโค้ดจาก `develop`
 
    ```bat
    git fetch origin
-   git switch exp/ai-vlm-vision-lora
+   git switch develop
    git pull --ff-only
    ```
 

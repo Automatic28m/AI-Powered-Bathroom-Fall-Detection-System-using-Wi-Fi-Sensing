@@ -103,11 +103,11 @@ Add-Content "$cv\AGENT_LOG.md" "- $(Get-Date -Format s) | <done> | <result> | ne
 
    หากมีไฟล์ที่ติดตามอยู่ถูกแก้ไข ให้หยุดและถามเจ้าของเครื่อง
 
-2. ดึง branch
+2. ดึงโค้ดจาก `develop`
 
    ```powershell
    git -C $repo fetch origin
-   git -C $repo switch exp/ai-vlm-vision-lora
+   git -C $repo switch develop
    git -C $repo pull --ff-only
    ```
 

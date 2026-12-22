@@ -18,7 +18,7 @@ python vlm_cv.py --smoke --size %SIZE% --arms %LIST%
 if errorlevel 1 (echo FAILED at step 2 & pause & exit /b 1)
 echo === Step 3: training ===
 python vlm_cv.py --size %SIZE% --arms %LIST%
-if errorlevel 1 (echo FAILED at step 3: run this file again to continue & pause & exit /b 1)
+if errorlevel 1 (echo STOPPED at step 3: run this file again with the same options to continue & pause & exit /b 1)
 echo === Step 4: report ===
 python vlm_cv.py --report
 if errorlevel 1 (echo FAILED at step 4 & pause & exit /b 1)

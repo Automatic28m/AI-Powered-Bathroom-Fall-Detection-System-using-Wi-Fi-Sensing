@@ -8,6 +8,9 @@ compares that setup with LoRA in the image encoder. Guide: VLM_ENCODER_EXPERIMEN
   python vlm_cv.py --arms A0 A1 A2          the experiment; run it again to continue after a stop
   python vlm_cv.py --report                 tables, decision rules and the zip to send back
 
+A run can stop at any time (Ctrl+C, power cut): the same command continues inside the fold, at most
+CHECKPOINT_SECONDS of training earlier, with the result of an unbroken run.
+
 Test and free-move takes are dropped right after loading: no mode of this script predicts them.
 """
 
@@ -16,9 +19,12 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import platform
 import random
 import re
+import shutil
+import signal
 import sys
 import time
 import zipfile
@@ -52,6 +58,100 @@ CV = {
     "vram_cap_gb": 3.6,
 }
 RIDGE = 1.0
+CHECKPOINT_SECONDS = 120
+STOP = {"asked": False}
+
+
+# ======================================================================================
+# 0. Stopping and continuing
+# ======================================================================================
+class Stopped(Exception):
+    """Ctrl+C was pressed and everything needed to continue is on disk."""
+
+
+def ask_to_stop(signum=None, frame=None):
+    if STOP["asked"]:
+        raise KeyboardInterrupt  # second Ctrl+C: stop now, continue from the last checkpoint
+    STOP["asked"] = True
+    print("\nstopping after this step, please wait (Ctrl+C again stops at once)", flush=True)
+
+
+def replace_file(source, target):
+    """os.replace, repeated: on Windows a virus scanner can hold a new file for a moment."""
+    for attempt in range(10):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if attempt == 9:
+                raise
+            time.sleep(0.3)
+
+
+class Checkpoint:
+    """State of one unfinished fold. The new file replaces the old one only when it is complete,
+    and the old one is kept, so a power cut while saving never loses both."""
+
+    def __init__(self, path, key):
+        self.path, self.key = Path(path), key
+        self.previous = self.path.with_name(self.path.name + ".previous")
+        self.partial = self.path.with_name(self.path.name + ".partial")
+
+    def save(self, state):
+        import torch
+
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with open(self.partial, "wb") as f:
+                torch.save({"key": self.key, **state}, f)
+                f.flush()
+                os.fsync(f.fileno())
+            if self.path.is_file():
+                replace_file(self.path, self.previous)
+            replace_file(self.partial, self.path)
+        except (OSError, RuntimeError) as error:  # a full disk must not end hours of training
+            print(f"  WARNING: the checkpoint could not be saved: {error}", flush=True)
+            return False
+        return True
+
+    def load(self):
+        import torch
+
+        for path in (self.path, self.previous):
+            if not path.is_file():
+                continue
+            try:
+                state = torch.load(path, map_location="cpu", weights_only=True)
+            except Exception as error:  # noqa: BLE001  a damaged file can fail in many ways
+                print(f"  {path.name} cannot be read ({type(error).__name__}), trying an older one")
+                continue
+            if state["key"] != self.key:
+                raise SystemExit(f"{path} was made with other settings: move it away or delete it")
+            return state
+        return None
+
+    def delete(self):
+        for path in (self.path, self.previous, self.partial):
+            path.unlink(missing_ok=True)
+
+
+def random_state():
+    import torch
+
+    return {
+        "python": random.getstate(),
+        "torch": torch.get_rng_state(),
+        "cuda": torch.cuda.get_rng_state() if torch.cuda.is_available() else None,
+    }
+
+
+def set_random_state(state):
+    import torch
+
+    random.setstate(state["python"])
+    torch.set_rng_state(state["torch"])
+    if state["cuda"] is not None and torch.cuda.is_available():
+        torch.cuda.set_rng_state(state["cuda"])
 
 
 # ======================================================================================
@@ -187,6 +287,8 @@ def predict(scorer, images, indices, size):
     out = []
     with torch.no_grad(), autocast(scorer.device):
         for i in indices:
+            if STOP["asked"]:
+                raise Stopped
             out.append(float(scorer.logits(rgb_of(images, i, size)).softmax(0)[1]))
     return np.array(out)
 
@@ -198,7 +300,8 @@ def lr_factor(step, total):
     return 0.5 * (1 + math.cos(math.pi * min(1.0, (step - warm) / max(1, total - warm))))
 
 
-def train(scorer, images, samples, parts, arm, size, seed, smoke):
+def train(scorer, images, samples, parts, arm, size, seed, smoke, checkpoint):
+    """Trains one fold, from its checkpoint when there is one."""
     import torch
     import torch.nn.functional as F
 
@@ -212,15 +315,49 @@ def train(scorer, images, samples, parts, arm, size, seed, smoke):
     truth = fall[parts["val"]].to_numpy()
     random.seed(seed)  # the plan draws from the global generator, so every arm sees the same plan
     torch.manual_seed(seed)
+    # epoch, plan of that epoch, windows done, and the running sums of that epoch
+    at = {"epoch": 1, "plan": None, "n": 0, "loss": 0.0, "correct": 0, "seconds": 0.0}
     history = []
-    for epoch in range(1, epochs + 1):
-        t0, running, correct = time.time(), 0.0, 0
-        plan = planner.plan()
-        if smoke:
-            plan = plan[: 3 * CV["accum_steps"]]
+
+    saved = checkpoint.load()
+    if saved:
+        with torch.no_grad():
+            for name, p in scorer.trainable:
+                p.copy_(saved["weights"][name])
+        optimizer.load_state_dict(saved["optimizer"])
+        schedule.load_state_dict(saved["schedule"])
+        at, history = saved["at"], saved["history"]
+        set_random_state(saved["random"])
+        if at["epoch"] <= epochs:
+            print(f"  continuing at epoch {at['epoch']}, after window {at['n']}", flush=True)
+        else:
+            print("  training was already finished, only the scores are missing", flush=True)
+    last_save = time.time()
+
+    def save():
+        nonlocal last_save
+        last_save = time.time()
+        return checkpoint.save(
+            {
+                "weights": {name: p.detach().cpu() for name, p in scorer.trainable},
+                "optimizer": optimizer.state_dict(),
+                "schedule": schedule.state_dict(),
+                "at": at,
+                "history": history,
+                "random": random_state(),
+            }
+        )
+
+    while at["epoch"] <= epochs:
+        epoch = at["epoch"]
+        if at["plan"] is None:
+            plan = [(int(i), int(s), bool(f), bool(a)) for i, s, f, a in planner.plan()]
+            at["plan"] = plan[: 3 * CV["accum_steps"]] if smoke else plan
+        plan = at["plan"]
         scorer.model.train()
         optimizer.zero_grad()
-        for n, (i, step, flip, _) in enumerate(plan, 1):
+        t0 = time.time()
+        for n, (i, step, flip, _) in enumerate(plan[at["n"] :], at["n"] + 1):
             y = torch.tensor([int(fall[i])], device=scorer.device)
             with autocast(scorer.device):
                 z = scorer.logits(rgb_of(images, i, size, step, flip)).unsqueeze(0)
@@ -230,29 +367,40 @@ def train(scorer, images, samples, parts, arm, size, seed, smoke):
                 check_gradients(scorer, arm)
             if not math.isfinite(loss.item()):
                 raise SystemExit(f"{arm}: the loss is not finite at epoch {epoch}, window {n}")
-            running += loss.item()
-            correct += int(z.argmax(1).item() == y.item())
+            at["loss"] += loss.item()
+            at["correct"] += int(z.argmax(1).item() == y.item())
+            if n % 200 == 0:
+                print(f"    {n}/{len(plan)} windows, loss {at['loss'] / n:.3f}", flush=True)
             if n % CV["accum_steps"] == 0 or n == len(plan):
                 torch.nn.utils.clip_grad_norm_(params, 1.0)
                 optimizer.step()
                 schedule.step()
                 optimizer.zero_grad()
-            if n % 200 == 0:
-                print(f"    {n}/{len(plan)} windows, loss {running / n:.3f}", flush=True)
-        seconds = time.time() - t0
+                # Only here: between two optimizer steps no gradient has to be saved.
+                at["n"] = n
+                at["seconds"] += time.time() - t0
+                t0 = time.time()
+                late = time.time() - last_save >= CHECKPOINT_SECONDS
+                if STOP["asked"] or late or n == len(plan):
+                    save()
+                    t0 = time.time()
+                if STOP["asked"]:
+                    raise Stopped
         row = {
             "epoch": epoch,
-            "train_loss": running / len(plan),
-            "train_acc": correct / len(plan),
-            "seconds": round(seconds, 1),
-            "seconds_per_window": round(seconds / len(plan), 3),
+            "train_loss": at["loss"] / len(plan),
+            "train_acc": at["correct"] / len(plan),
+            "seconds": round(at["seconds"], 1),
+            "seconds_per_window": round(at["seconds"] / len(plan), 3),
         }
         if not smoke:  # for the learning curve only; nothing is chosen from it
-            row["held_out_auc"] = vlm_metrics.auc_roc(
-                truth, predict(scorer, images, parts["val"], size)
+            row["held_out_auc"] = float(
+                vlm_metrics.auc_roc(truth, predict(scorer, images, parts["val"], size))
             )
         history.append(row)
         print("  ", row, flush=True)
+        at = {"epoch": epoch + 1, "plan": None, "n": 0, "loss": 0.0, "correct": 0, "seconds": 0.0}
+        save()
     return history, len(planner)
 
 
@@ -277,6 +425,9 @@ def run_fold(args, images, samples, folds, arm, k):
     if (out / f"fold{k}.json").is_file() and not args.smoke:
         print(f"{out.name} fold {k}: already done, skipped")
         return None
+    if args.smoke and any(p.suffix in (".json", ".pt") for p in out.glob("fold*")):
+        print(f"{out.name}: already training, no quick check needed")
+        return None
     print(f"=== {out.name} fold {k}", flush=True)
     parts = fold_parts(samples, folds, k)
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -288,16 +439,34 @@ def run_fold(args, images, samples, folds, arm, k):
         torch.cuda.reset_peak_memory_stats()
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
-    started = time.time()
     scorer = vlm_train.Scorer(args.model, "mosaic", (), device)
     speed_up_patch_embed(scorer.model)
     counts = attach_lora(scorer, arm)
     trainable = sum(p.numel() for _, p in scorer.trainable)
     print(f"  LoRA layers {counts}, {trainable / 1e6:.2f} M trainable parameters")
-    history, per_epoch = train(
-        scorer, images, samples, parts, arm, args.size, args.seed, args.smoke
-    )
-    frames, t0, n = [], time.time(), 0
+    key = {
+        "run": out.name,
+        "fold": k,
+        "model": args.model,
+        "settings": CV,
+        "fold_hash": fold_hash(folds),
+    }
+    if args.smoke:
+        shutil.rmtree(cv_dir() / "smoke", ignore_errors=True)
+    folder = cv_dir() / "smoke" if args.smoke else out
+    checkpoint = Checkpoint(folder / f"fold{k}.pt", key)
+    fold_args = (images, samples, parts, arm, args.size, args.seed, args.smoke, checkpoint)
+    history, per_epoch = train(scorer, *fold_args)
+    if args.smoke:  # the checkpoint must also work with the real model on this computer
+        if not checkpoint.path.is_file():
+            raise SystemExit(f"{arm}: no checkpoint was written to {folder}")
+        megabytes = checkpoint.path.stat().st_size / 2**20
+        if train(scorer, *fold_args)[0] != history:
+            raise SystemExit(f"{arm}: the checkpoint does not give back the training state")
+        print(f"  checkpoint saved and read back, {megabytes:.0f} MB")
+        shutil.rmtree(folder, ignore_errors=True)
+    scoring = time.time()
+    frames, t0, n = [], scoring, 0
     for name in ("val", "control", "long_normal"):
         indices = parts[name][:8] if args.smoke else parts[name]
         p = predict(scorer, images, indices, args.size)
@@ -331,7 +500,8 @@ def run_fold(args, images, samples, folds, arm, k):
         "trainable_parameters": trainable,
         "train_windows_per_epoch": per_epoch,
         "history": history,
-        "minutes": round((time.time() - started) / 60, 1),
+        # training over all sessions, plus the final scoring
+        "minutes": round((sum(h["seconds"] for h in history) + time.time() - scoring) / 60, 1),
         "peak_vram_gb": peak,
         "ms_per_window": round(ms, 1),
         "fold_hash": fold_hash(folds),
@@ -339,7 +509,10 @@ def run_fold(args, images, samples, folds, arm, k):
         "versions": versions(),
     }
     # Written last: this file marks the fold as finished.
-    (out / f"fold{k}.json").write_text(json.dumps(info, indent=2))
+    partial = out / f"fold{k}.json.partial"
+    partial.write_text(json.dumps(info, indent=2))
+    replace_file(partial, out / f"fold{k}.json")
+    checkpoint.delete()
     return None
 
 
@@ -382,6 +555,10 @@ def run_linear(images, samples, folds):
     import pandas as pd
 
     out = cv_dir() / "LINEAR"
+    done = out / "info.json"  # written last
+    if done.is_file() and json.loads(done.read_text())["fold_hash"] == fold_hash(folds):
+        print("LINEAR: already done, skipped")
+        return
     out.mkdir(parents=True, exist_ok=True)
     fall = samples.label == "fall"
 
@@ -622,6 +799,8 @@ def parse_args(argv=None):
 
 def main(argv=None):
     args = parse_args(argv)
+    if args.arms:
+        signal.signal(signal.SIGINT, ask_to_stop)
     if args.arms or args.linear:
         tn.check_paths()
         sys.path.insert(0, str(Path(tn.REPO_DIR) / "ai"))
@@ -650,4 +829,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (Stopped, KeyboardInterrupt):
+        raise SystemExit("STOPPED. Run the same command again to continue.") from None

@@ -1,15 +1,19 @@
 'use client'
 
-// /admin/accounts: list (WA-4), add admin/user (WA-1, WA-3), on/off (WA-5), delete admin (WA-2)
+// /admin/accounts: list (WA-4), add admin/user (WA-1, WA-3), on/off (WA-5), delete admin (WA-2),
+// edit a user's details and reset their password
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Plus, Search, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, KeyRound, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import Notice, { useNotice } from '@/components/Notice'
 import { SkeletonRows } from '@/components/TableStates'
 import { formatDate } from '@/lib/format'
+import { AccountEditModal, ResetPasswordModal } from './AccountEditModal'
 import AccountFormModal from './AccountFormModal'
 
 const PAGE_SIZE = 20
+const ICON_BUTTON =
+  'inline-flex size-9 items-center justify-center rounded-[10px] transition-colors'
 
 const ROLE_BADGE = {
   admin: { label: 'ผู้ดูแลระบบ', className: 'bg-info/15 text-info' },
@@ -35,6 +39,8 @@ export default function AccountsManager({ currentUserId }) {
   const [formRole, setFormRole] = useState(null)
   /** @type {[PendingAction, Function]} */
   const [pendingAction, setPendingAction] = useState(null)
+  const [editing, setEditing] = useState(/** @type {AccountItem | null} */ (null))
+  const [resetting, setResetting] = useState(/** @type {AccountItem | null} */ (null))
   const [actionBusy, setActionBusy] = useState(false)
   const [actionError, setActionError] = useState('')
   const [toggling, setToggling] = useState(/** @type {number | null} */ (null))
@@ -146,7 +152,7 @@ export default function AccountsManager({ currentUserId }) {
         <div>
           <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">จัดการบัญชีผู้ใช้งาน</h1>
           <p className="mt-1 text-sm text-ink-subtle">
-            เพิ่มบัญชีผู้ดูแลระบบและผู้ใช้งาน เปิดหรือปิดการใช้งานบัญชี
+            เพิ่มบัญชี แก้ไขข้อมูล ตั้งรหัสผ่านใหม่ และเปิดหรือปิดการใช้งาน
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -195,7 +201,7 @@ export default function AccountsManager({ currentUserId }) {
         </div>
 
         {/* Table */}
-        <div className="overflow-x-auto">
+        <div className="card-table relative">
           <table className="w-full min-w-[880px] text-left text-sm">
             <thead className="bg-subtle/60 text-xs font-semibold uppercase text-ink-muted">
               <tr>
@@ -239,22 +245,26 @@ export default function AccountsManager({ currentUserId }) {
                       </p>
                       <p className="text-xs text-ink-subtle">{a.fullName}</p>
                     </td>
-                    <td className="px-4 py-4 text-ink">{a.email}</td>
-                    <td className="px-4 py-4">
+                    <td data-label="อีเมล" className="break-all px-4 py-4 text-ink">
+                      {a.email}
+                    </td>
+                    <td data-label="บทบาท" className="px-4 py-4">
                       <span
                         className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${badge.className}`}
                       >
                         {badge.label}
                       </span>
                     </td>
-                    <td className="px-4 py-4 text-ink">
+                    <td data-label="บ้านที่ผูก" className="px-4 py-4 text-ink">
                       {a.role === 'user' ? (a.house?.name ?? '—') : '—'}
                     </td>
-                    <td className="px-4 py-4 text-center text-ink">
+                    <td data-label="ห้องที่ติดตาม" className="px-4 py-4 text-center text-ink">
                       {a.role === 'user' ? a.watchedCount : '—'}
                     </td>
-                    <td className="px-4 py-4 text-ink-subtle">{formatDate(a.createdAt)}</td>
-                    <td className="px-4 py-4">
+                    <td data-label="วันที่เพิ่ม" className="px-4 py-4 text-ink-subtle">
+                      {formatDate(a.createdAt)}
+                    </td>
+                    <td data-label="สถานะ" className="px-4 py-4">
                       {a.role === 'user' ? (
                         <button
                           type="button"
@@ -294,6 +304,28 @@ export default function AccountsManager({ currentUserId }) {
                       )}
                     </td>
                     <td className="px-6 py-4 text-right">
+                      {a.role === 'user' && (
+                        <span className="inline-flex gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setEditing(a)}
+                            className={`${ICON_BUTTON} text-ink-muted hover:bg-subtle`}
+                            aria-label={`แก้ไขข้อมูล ${a.username}`}
+                            title="แก้ไขข้อมูล"
+                          >
+                            <Pencil className="size-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setResetting(a)}
+                            className={`${ICON_BUTTON} text-ink-muted hover:bg-subtle`}
+                            aria-label={`ตั้งรหัสผ่านใหม่ให้ ${a.username}`}
+                            title="ตั้งรหัสผ่านใหม่"
+                          >
+                            <KeyRound className="size-4" />
+                          </button>
+                        </span>
+                      )}
                       {/* WA-2: only other admins can be deleted. No button on your own row. */}
                       {a.role === 'admin' && !isSelf && (
                         <button
@@ -302,7 +334,7 @@ export default function AccountsManager({ currentUserId }) {
                             setActionError('')
                             setPendingAction({ kind: 'delete', account: a })
                           }}
-                          className="inline-flex size-9 items-center justify-center rounded-[10px] text-danger transition-colors hover:bg-danger/15"
+                          className={`${ICON_BUTTON} text-danger hover:bg-danger/15`}
                           aria-label={`ลบบัญชี ${a.username}`}
                           title="ลบบัญชี"
                         >
@@ -354,6 +386,16 @@ export default function AccountsManager({ currentUserId }) {
           load()
         }}
       />
+
+      <AccountEditModal
+        account={editing}
+        onClose={() => setEditing(null)}
+        onSaved={(saved) => {
+          setData((d) => ({ ...d, items: d.items.map((a) => (a.id === saved.id ? saved : a)) }))
+          flash(`บันทึกข้อมูลบัญชี ${saved.username} แล้ว`)
+        }}
+      />
+      <ResetPasswordModal account={resetting} onClose={() => setResetting(null)} />
 
       <ConfirmDialog
         open={pendingAction !== null}

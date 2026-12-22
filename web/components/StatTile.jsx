@@ -19,13 +19,13 @@ export default function StatTile({ label, value, unit, icon: Icon, tone, hot = f
   const shown = useCountUp(value)
   const red = hot && (value ?? 0) > 0
   return (
-    <div className="sedap-card group flex items-center gap-4 p-5 transition-transform duration-300 hover:-translate-y-1">
+    <div className="sedap-card group flex flex-col items-start gap-3 p-4 transition-transform duration-300 hover:-translate-y-1 sm:flex-row sm:items-center sm:gap-4 sm:p-5">
       <span
-        className={`flex size-12 shrink-0 items-center justify-center rounded-2xl transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6 ${tone}`}
+        className={`flex size-10 shrink-0 items-center justify-center rounded-2xl transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6 sm:size-12 ${tone}`}
       >
         <Icon className="size-[22px]" />
       </span>
-      <div className="min-w-0">
+      <div className="w-full min-w-0">
         <p className="flex items-baseline gap-1.5">
           <span
             className={`font-brand text-[2rem] font-bold leading-none tracking-tight tabular-nums ${

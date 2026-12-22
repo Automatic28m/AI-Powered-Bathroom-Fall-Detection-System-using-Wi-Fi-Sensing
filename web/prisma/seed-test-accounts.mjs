@@ -1,6 +1,6 @@
 // Test data for local development ONLY: one admin and one user, both with
 // the password 123456789, a test house with two bathrooms, and fake falls of
-// the last 7 days with heatmaps (until ai-service writes real ones).
+// the last 88 days with heatmaps (until ai-service writes real ones).
 // See README.md "Test accounts".
 // Run: npm run db:seed:test   (safe to run again: it resets both passwords)
 //
@@ -111,8 +111,9 @@ async function seedTestHouse() {
 }
 
 // Fake falls spread over the last 7 days (Bangkok time), for the dashboard chart,
-// history and heatmaps (WA-16, WU-2). Old fake falls are removed first, so each
-// run gives a fresh 7 days. Real falls (from ai-service) are never touched.
+// history and heatmaps (WA-16, WU-2), plus OLDER_FALLS further back for the 30/90-day
+// day × time matrix. Old fake falls are removed first, so each run gives a fresh set.
+// Real falls (from ai-service) are never touched.
 // [days ago, hour, minute, which bathroom, confidence]
 const TEST_FALLS = [
   [0, 9, 12, 0, 0.91],
@@ -132,13 +133,36 @@ const TEST_FALLS = [
   [6, 10, 48, 1, 0.74],
 ]
 
+// 40 older falls, 7–87 days ago, the same every run (fixed pseudo-random sequence).
+// Most fall in the small hours (03–06) and the evening (18–21), as a bathroom fall
+// pattern would, so the matrix shows clusters instead of noise.
+const OLDER_FALLS = (() => {
+  let n = 7
+  const next = () => (n = (n * 48271) % 2147483647) / 2147483647
+  const busyHours = [3, 4, 5, 5, 4, 19, 20, 18, 21, 2]
+  return Array.from({ length: 40 }, () => {
+    const hour =
+      next() < 0.7 ? busyHours[Math.floor(next() * busyHours.length)] : Math.floor(next() * 24)
+    return [
+      7 + Math.floor(next() * 81),
+      hour,
+      Math.floor(next() * 60),
+      Math.floor(next() * 2),
+      Math.round((0.7 + next() * 0.28) * 100) / 100,
+    ]
+  })
+})()
+
 /** @param {{ id: number }[]} bathrooms */
 async function seedTestFalls(bathrooms) {
   const removed = await removeTestFalls(prisma)
   const now = new Date()
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(now)
   let made = 0
-  for (const [i, [daysAgo, hour, minute, room, confidence]] of TEST_FALLS.entries()) {
+  for (const [i, [daysAgo, hour, minute, room, confidence]] of [
+    ...TEST_FALLS,
+    ...OLDER_FALLS,
+  ].entries()) {
     const at = new Date(`${today}T00:00:00+07:00`)
     at.setUTCDate(at.getUTCDate() - daysAgo)
     at.setTime(at.getTime() + (hour * 60 + minute) * 60_000)
@@ -151,7 +175,7 @@ async function seedTestFalls(bathrooms) {
     })
     made += 1
   }
-  console.log(`Test falls: ${made} in the last 7 days (removed ${removed} old ones)`)
+  console.log(`Test falls: ${made} in the last 88 days (removed ${removed} old ones)`)
 }
 
 main()

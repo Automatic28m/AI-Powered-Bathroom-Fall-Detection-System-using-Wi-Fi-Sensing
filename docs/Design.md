@@ -110,6 +110,8 @@ baselines           id PK, bathroom_id FK→bathrooms, file_path, recorded_at,
 bathroom_watchers   account_id FK, bathroom_id FK, alerts_enabled, PK(account_id, bathroom_id)
 fall_events         id PK, bathroom_id FK, detected_at, confidence,
                     heatmap_path, model_version, result JSONB, created_at
+fall_reviews        fall_event_id PK FK→fall_events, verdict ('real'|'false_alarm'),
+                    note NULL, reviewed_by FK→accounts NULL, created_at, updated_at
 alert_deliveries    id PK, fall_event_id FK, account_id FK, channel ('email'|…),
                     status ('sent'|'failed'), sent_at, error NULL
 audit_logs          id PK, actor_id FK→accounts, action ('create'|'update'|'delete'),
@@ -123,6 +125,7 @@ Better Auth adds its own tables, named `sessions`, `auth_accounts` and `verifica
 
 - **Calibration status** isn't stored. It's worked out from `last_calibrated_at + settings.recalibration_months` (default 6), and the UI shows "needs recalibration" when the date has passed (WA-11).
 - **An admin can't delete their own account** (WA-2). This is checked in the API.
+- **Fall reviews** (migration `0004`): a user of the house says whether a fall was real or a false alarm, one answer per fall. False alarms stay in the history but leave every count and the day × time matrix.
 - **Every create, update or delete** from the web writes an `audit_logs` row in the same transaction (WA-17).
 - **`alert_deliveries.channel`** is text, so LINE or SMS can be added later without changing the schema (PRD NF-5).
 - **Real-time:** a trigger on `fall_events` INSERT runs `pg_notify('fall_events', id)`. Next.js holds one `LISTEN` connection and sends the event to open dashboards over SSE.
@@ -135,6 +138,7 @@ Better Auth adds its own tables, named `sessions`, `auth_accounts` and `verifica
 |---|---|---|
 | accounts, houses, bathrooms, baselines, watchers, settings | read/write | read |
 | fall_events, alert_deliveries | read | **write** |
+| fall_reviews | read/write | — |
 | audit_logs | write | — |
 
 ## 6. Interfaces
@@ -164,12 +168,15 @@ Better Auth adds its own tables, named `sessions`, `auth_accounts` and `verifica
 |---|---|---|---|
 | `/auth/*` | Better Auth | all | WU-1 |
 | `/accounts` | GET, POST | admin | WA-1, WA-3, WA-4 |
-| `/accounts/:id` | PATCH, DELETE | admin | WA-2, WA-5 |
+| `/accounts/:id` | PATCH (on/off, or a user's details), DELETE | admin | WA-2, WA-5 |
+| `/accounts/:id/password` | PUT `{newPassword}` (user accounts only; logs the user out) | admin | extra |
 | `/houses`, `/houses/:id` | GET, POST, PATCH | admin | WA-6–8 |
 | `/bathrooms`, `/bathrooms/:id` | GET, POST, PATCH | admin | WA-9, 10, 12 |
 | `/bathrooms/:id/baseline` | POST (file upload) | admin | WA-9, 12 |
 | `/watchers` | GET, POST `{accountId, houseId, bathroomIds}` (sets the user's house + full list), DELETE `?accountId=&bathroomId=` | admin | WA-13–15 |
 | `/fall-events` | GET (filter, paginate) | admin: all; user: own house | WA-16, WU-2 |
+| `/fall-events/export` | GET (CSV, same filters) | admin | extra |
+| `/simulate-fall` | POST `{bathroomId}`, DELETE (all simulated falls). Only with `ALLOW_FALL_SIMULATION=1`; rows have `model_version = 'simulated'` | admin | extra |
 | `/fall-events/:id/heatmap` | GET (image, auth checked) | same as above | WA-16 |
 | `/stats/falls?days=7` | GET | admin | WA-16 |
 | `/audit-logs` | GET (filter) | admin | WA-17 |

@@ -61,7 +61,7 @@ export default function HousesManager() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="card-table relative">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-subtle/60 text-xs font-semibold uppercase text-ink-muted">
               <tr>
@@ -84,12 +84,18 @@ export default function HousesManager() {
               {data.items.map((/** @type {HouseItem} */ h) => (
                 <tr key={h.id} className="hover:bg-subtle/50">
                   <td className={`${TD} font-semibold text-ink-muted`}>{h.name}</td>
-                  <td className={`${TD} max-w-xs text-ink`}>
+                  <td data-label="ที่อยู่" className={`${TD} max-w-xs text-ink`}>
                     <span className="line-clamp-2">{h.address}</span>
                   </td>
-                  <td className={`${TD} text-center text-ink`}>{h.bathroomCount}</td>
-                  <td className={`${TD} text-center text-ink`}>{h.userCount}</td>
-                  <td className={`${TD} text-ink-subtle`}>{formatDate(h.createdAt)}</td>
+                  <td data-label="ห้องน้ำ" className={`${TD} text-center text-ink`}>
+                    {h.bathroomCount}
+                  </td>
+                  <td data-label="ผู้ใช้" className={`${TD} text-center text-ink`}>
+                    {h.userCount}
+                  </td>
+                  <td data-label="วันที่เพิ่ม" className={`${TD} text-ink-subtle`}>
+                    {formatDate(h.createdAt)}
+                  </td>
                   <td className={`${TD} text-right`}>
                     <div className="inline-flex gap-1">
                       <button

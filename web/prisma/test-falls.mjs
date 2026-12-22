@@ -1,16 +1,15 @@
-// Fake fall events for local development ONLY (WA-16, WU-2), until ai-service
-// writes real ones. Used by seed-test-accounts.mjs and simulate-fall.mjs.
+// Fake fall events (WA-16, WU-2), until ai-service writes real ones. Used by
+// seed-test-accounts.mjs, simulate-fall.mjs and the demo button (/api/simulate-fall).
 //
 // Each fake event gets a heatmap PNG at DATA_DIR/heatmaps/<yyyy-mm>/<id>.png, the
 // same place and the same relative heatmap_path that ai-service will use
-// (Design.md §7). model_version = TEST_MODEL_VERSION marks them, so they can be
+// (Design.md §7). model_version marks them (test-model-versions.mjs), so they can be
 // found and removed again.
 
 import { mkdir, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { deflateSync } from 'node:zlib'
-
-export const TEST_MODEL_VERSION = 'test-seed'
+import { TEST_MODEL_VERSION } from './test-model-versions.mjs'
 
 const dataDir = () => path.resolve(process.env.DATA_DIR || './data')
 
@@ -18,9 +17,23 @@ const dataDir = () => path.resolve(process.env.DATA_DIR || './data')
  * Insert one fake fall and write its heatmap. The fall_events trigger sends
  * NOTIFY, so open dashboards get it over SSE like a real one.
  * @param {import('@prisma/client').PrismaClient} prisma
- * @param {{ bathroomId: number, detectedAt: Date, confidence: number, seed: number }} args
+ * @param {{
+ *   bathroomId: number, detectedAt: Date, confidence: number, seed: number,
+ *   modelVersion?: string,
+ *   inTransaction?: (tx: import('@prisma/client').Prisma.TransactionClient, id: number) => Promise<unknown>,
+ * }} args  inTransaction: more writes that belong to the same change, e.g. the audit row
  */
-export async function createTestFall(prisma, { bathroomId, detectedAt, confidence, seed }) {
+export async function createTestFall(
+  prisma,
+  {
+    bathroomId,
+    detectedAt,
+    confidence,
+    seed,
+    modelVersion = TEST_MODEL_VERSION,
+    inTransaction = async () => {},
+  }
+) {
   const month = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Bangkok',
     year: 'numeric',
@@ -35,15 +48,16 @@ export async function createTestFall(prisma, { bathroomId, detectedAt, confidenc
         detectedAt,
         confidence,
         heatmapPath: 'pending',
-        modelVersion: TEST_MODEL_VERSION,
+        modelVersion,
         result: {
           label: 'fall',
           confidence,
-          model: TEST_MODEL_VERSION,
+          model: modelVersion,
           inference_ms: 400 + (seed % 7) * 60,
         },
       },
     })
+    await inTransaction(tx, event.id)
     const rel = `heatmaps/${month}/${event.id}.png`
     const abs = path.join(dataDir(), ...rel.split('/'))
     await mkdir(path.dirname(abs), { recursive: true })
@@ -53,15 +67,26 @@ export async function createTestFall(prisma, { bathroomId, detectedAt, confidenc
 }
 
 /**
- * Remove every fake fall and its heatmap file. Real events are never touched.
+ * Remove every fake fall of one kind and its heatmap file. Real events are never touched.
  * @param {import('@prisma/client').PrismaClient} prisma
+ * @param {{
+ *   modelVersion?: string,
+ *   inTransaction?: (tx: import('@prisma/client').Prisma.TransactionClient, count: number) => Promise<unknown>,
+ * }} [options]
  */
-export async function removeTestFalls(prisma) {
-  const old = await prisma.fallEvent.findMany({
-    where: { modelVersion: TEST_MODEL_VERSION },
-    select: { heatmapPath: true },
+export async function removeTestFalls(
+  prisma,
+  { modelVersion = TEST_MODEL_VERSION, inTransaction = async () => {} } = {}
+) {
+  const old = await prisma.$transaction(async (tx) => {
+    const rows = await tx.fallEvent.findMany({
+      where: { modelVersion },
+      select: { id: true, heatmapPath: true },
+    })
+    await tx.fallEvent.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } })
+    await inTransaction(tx, rows.length)
+    return rows
   })
-  await prisma.fallEvent.deleteMany({ where: { modelVersion: TEST_MODEL_VERSION } })
   await Promise.all(
     old.map((e) => unlink(path.join(dataDir(), ...e.heatmapPath.split('/'))).catch(() => {}))
   )

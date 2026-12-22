@@ -1,13 +1,15 @@
 'use client'
 
-// Heatmap modal (Wireframes.md §9): the DAPD heatmap PNG of one fall + its details.
+// Heatmap modal (Wireframes.md §9): the DAPD heatmap PNG of one fall, its details, and
+// the family's answer (real fall or false alarm).
 // The image comes from GET /api/fall-events/:id/heatmap, which checks access.
 // Click the image (or the expand button) for a full-screen view with zoom.
 import { useEffect, useState } from 'react'
 import { Download, ExternalLink, ImageOff, Maximize2, Minus, Plus, X } from 'lucide-react'
+import FallReview from '@/components/falls/FallReview'
 import Modal from '@/components/Modal'
 import Portal from '@/components/Portal'
-import { formatConfidence, heatmapUrl } from '@/lib/fall-display'
+import { formatConfidence, heatmapUrl, isTestFall, TEST_FALL_LABEL } from '@/lib/fall-display'
 import { formatDateTime } from '@/lib/format'
 
 const ZOOMS = [1, 1.5, 2, 3]
@@ -17,7 +19,7 @@ const ZOOMS = [1, 1.5, 2, 3]
  */
 export default function HeatmapModal({ event, onClose }) {
   return (
-    <Modal open={Boolean(event)} title="ภาพ DAPD Heatmap" onClose={onClose} maxWidth="max-w-4xl">
+    <Modal open={Boolean(event)} title="รายละเอียดการล้ม" onClose={onClose} maxWidth="max-w-4xl">
       {/* key: a new event starts with a fresh image state */}
       {event && <HeatmapBody key={event.id} event={event} />}
     </Modal>
@@ -37,6 +39,7 @@ function HeatmapBody({ event }) {
     ['วันเวลา', formatDateTime(event.detectedAt)],
     ['ผลการจำแนก', result.label === 'fall' ? 'ล้ม (fall)' : (result.label ?? '—')],
     ['รุ่นโมเดล', event.modelVersion],
+    ...(isTestFall(event) ? [['ชนิดข้อมูล', `${TEST_FALL_LABEL} (ไม่ใช่การล้มจริง)`]] : []),
     ...(typeof result.inference_ms === 'number'
       ? [['เวลาประมวลผล', `${result.inference_ms} ms`]]
       : []),
@@ -94,7 +97,9 @@ function HeatmapBody({ event }) {
         )}
       </div>
 
-      <div className="space-y-5">
+      {/* The question comes first on a phone, before the picture */}
+      <div className="order-first space-y-5 md:order-none">
+        <FallReview event={event} />
         <ConfidenceMeter confidence={event.confidence} />
         <dl className="grid grid-cols-[7rem_1fr] gap-x-4 gap-y-3 text-sm">
           {rows.map(([label, value]) => (

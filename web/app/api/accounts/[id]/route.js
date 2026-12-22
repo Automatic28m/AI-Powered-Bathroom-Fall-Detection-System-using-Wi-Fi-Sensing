@@ -1,9 +1,10 @@
-// /api/accounts/:id: PATCH turn a user on/off (WA-5), DELETE another admin (WA-2). Admin only.
+// /api/accounts/:id: PATCH a user: turn on/off (WA-5) or correct the details,
+// DELETE another admin (WA-2). Admin only.
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { ACCOUNT_LIST_SELECT, toAccountItem } from '@/lib/accounts'
-import { ApiError, parseId, withApi } from '@/lib/api'
-import { writeAudit } from '@/lib/audit'
+import { ApiError, parseId, readJson, withApi } from '@/lib/api'
+import { changesOf, writeAudit } from '@/lib/audit'
 import { requireApiRole } from '@/lib/session'
 import { updateAccountSchema } from '@/lib/validators/account'
 
@@ -11,7 +12,16 @@ import { updateAccountSchema } from '@/lib/validators/account'
 async function findTarget(id) {
   const target = await db.account.findUnique({
     where: { id },
-    select: { id: true, role: true, username: true, isActive: true },
+    select: {
+      id: true,
+      role: true,
+      username: true,
+      isActive: true,
+      fullName: true,
+      phone: true,
+      email: true,
+      address: true,
+    },
   })
   if (!target) throw new ApiError(404, 'NOT_FOUND', 'ไม่พบบัญชีนี้')
   return target
@@ -20,26 +30,30 @@ async function findTarget(id) {
 export const PATCH = withApi(async (request, { params }) => {
   const actor = await requireApiRole('admin')
   const id = parseId((await params).id)
-  const { isActive } = updateAccountSchema.parse(await request.json())
+  const input = updateAccountSchema.parse(await readJson(request))
   const target = await findTarget(id)
 
   // WA-5 covers user accounts only
   if (target.role !== 'user') {
-    throw new ApiError(403, 'NOT_A_USER_ACCOUNT', 'เปิด/ปิดได้เฉพาะบัญชีผู้ใช้งาน')
+    throw new ApiError(403, 'NOT_A_USER_ACCOUNT', 'แก้ไขได้เฉพาะบัญชีผู้ใช้งาน')
   }
 
+  const changes = changesOf(target, input)
   const updated = await db.$transaction(async (tx) => {
     const account = await tx.account.update({
       where: { id },
-      data: { isActive },
+      // A new address hasn't been checked by anyone yet
+      data: { ...input, ...(changes.email ? { emailVerified: false } : {}) },
       select: ACCOUNT_LIST_SELECT,
     })
     // Turning an account off logs it out everywhere
-    if (!isActive) await tx.session.deleteMany({ where: { userId: id } })
-    await writeAudit(tx, actor, 'update', 'account', id, {
-      username: target.username,
-      isActive: { from: target.isActive, to: isActive },
-    })
+    if (input.isActive === false) await tx.session.deleteMany({ where: { userId: id } })
+    if (Object.keys(changes).length > 0) {
+      await writeAudit(tx, actor, 'update', 'account', id, {
+        username: target.username,
+        ...changes,
+      })
+    }
     return account
   })
 

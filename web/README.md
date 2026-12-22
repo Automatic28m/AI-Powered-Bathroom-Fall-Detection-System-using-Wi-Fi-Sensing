@@ -40,6 +40,16 @@ Scope against chapter 1 §1.3: [`ScopeChecklist.md`](../docs/ScopeChecklist.md).
 - Bathrooms list: "date added" shows the time as well (scope §1.3.6).
 - Validation: names and addresses that arrive as `????` (Thai sent from a non-UTF-8 terminal) are refused with 400 (`textSchema` in `lib/validators/common.js`).
 
+**Changed on 2026-12-20 (not committed yet):**
+
+- Users edit their own profile and password (`/home/profile`), and mark each fall as real or a false alarm, with a note. This adds the table `fall_reviews`: run `npx prisma migrate dev` (migration `0004`, to be reviewed by พัลลภ). False alarms leave the counts and the matrix, not the history.
+- First aid guide (`/home/first-aid`), linked from the red banner. Alarm settings per device (`/home/alerts`): sound, volume, ring until acknowledged.
+- Falls by day and time: 7 days × 4 parts of the day (was 8 three-hour slots), over 7/30/90 days. On the admin dashboard it comes after the falls-per-day bar chart (the chart in the scope, WA-16; 7 days first).
+- Phones: tables become cards (`.card-table` in `app/globals.css`), users get a bottom menu.
+- Accounts: admins edit a user's name, phone, email and address, and set a new password for a user who forgot theirs (logs the user out everywhere). User accounts only.
+- Fall history: CSV file and a printable report (`/admin/falls/report`, print → save as PDF), both with the filters of the page. `&real=1` leaves out test and simulated falls: use it for any number that goes into the thesis.
+- Demo button "จำลองการล้ม" on the admin dashboard, only with `ALLOW_FALL_SIMULATION=1`. Test and simulated falls carry a "ข้อมูลทดสอบ" badge everywhere.
+
 **Next:** (1) Run `npm run test:e2e`, commit the changes above and open a PR into `develop`. (2) Agree with พัลลภ on
 relative `heatmap_path`, the `result` JSON, `alerts_enabled` and `NOTIFY baseline_changed`. (3) Chapter 2 (overdue), test plan, chapter 3.
 
@@ -51,7 +61,7 @@ Tailwind CSS (light/dark theme, [`DesignSystem.md`](../docs/DesignSystem.md)) ·
 | Folder        | What                                                                                                  |
 | ------------- | ----------------------------------------------------------------------------------------------------- |
 | `app/admin/`  | Admin pages: dashboard, falls, accounts, houses, bathrooms, watchers, audit-log                       |
-| `app/home/`   | User pages: my house, alerts                                                                          |
+| `app/home/`   | User pages: my house, alerts, first aid, own account                                                  |
 | `app/api/`    | JSON API (Design.md §6.2) + `events/stream` (SSE). Every route checks login and role                  |
 | `components/` | UI; `falls/` holds the SSE provider, alert banner, dashboard, bathroom status cards and heatmap modal |
 | `lib/`        | Auth, session, API helpers, audit, validators (zod), fall stream, alert sound/notifications           |
@@ -85,12 +95,17 @@ Username or email (`testadmin@fallwatch.local`) both work; 5 wrong tries lock lo
 
 ### Fake falls for testing
 
-`npm run db:seed:test` makes 15 fake falls over the last 7 days, with heatmap-like PNGs in
+`npm run db:seed:test` makes 55 fake falls over the last 88 days (15 of them in the last 7 days), with heatmap-like PNGs in
 `DATA_DIR/heatmaps/`. `npm run db:fall:test` adds one fall **now**: keep `/admin` or `/home` open to see the red
 banner arrive live. Fake rows have `model_version = 'test-seed'` and are the only rows these scripts remove.
 
-**End-to-end test:** with the app running and the test accounts seeded, `npm run test:e2e` runs 113 checks
-(WU-1 to WU-4, WA-1 to WA-17, roles, SSE, security) and removes everything it creates. It locks login for a minute at the end.
+With `ALLOW_FALL_SIMULATION=1` the admin dashboard has a button that does the same for any bathroom
+(`model_version = 'simulated'`), and removes those rows again. To the rest of the system such a fall is real: if
+`python -m service.alerts watch` is running, the watchers get real emails, and a real fall in the same bathroom within
+the next 60 s (`ALERT_COOLDOWN_S`) sends no email. Keep it off on the real server, except for a demo, and remove the simulated falls before turning it off.
+
+**End-to-end test:** with the app running and the test accounts seeded, `npm run test:e2e` runs 158 checks
+(WU-1 to WU-4, WA-1 to WA-17, fall reviews, own profile and password, account editing, export, demo button, roles, SSE, security) and removes everything it creates. It waits up to a minute when it reaches the login limit, and locks login for a minute at the end.
 
 ## On the server
 
@@ -110,13 +125,14 @@ After pulling new code that has database migrations, build the tools image again
 
 ## Environment variables (`.env`)
 
-| Variable              | Value                                                                      |
-| --------------------- | -------------------------------------------------------------------------- |
-| `DATABASE_URL`        | `postgresql://user:password@localhost:5432/fallwatch`                      |
-| `BETTER_AUTH_SECRET`  | Random, 32+ characters (`openssl rand -hex 32`)                            |
-| `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` locally; the public HTTPS URL on the server        |
-| `DATA_DIR`            | `./data` on Windows; `/data` (volume shared with ai-service) on the server |
-| `SEED_ADMIN_*`        | Username, password, email (+ optional full name, phone) of the first admin |
+| Variable                | Value                                                                      |
+| ----------------------- | -------------------------------------------------------------------------- |
+| `DATABASE_URL`          | `postgresql://user:password@localhost:5432/fallwatch`                      |
+| `BETTER_AUTH_SECRET`    | Random, 32+ characters (`openssl rand -hex 32`)                            |
+| `NEXT_PUBLIC_APP_URL`   | `http://localhost:3000` locally; the public HTTPS URL on the server        |
+| `DATA_DIR`              | `./data` on Windows; `/data` (volume shared with ai-service) on the server |
+| `ALLOW_FALL_SIMULATION` | `1` shows the demo button; leave it out on the server                      |
+| `SEED_ADMIN_*`          | Username, password, email (+ optional full name, phone) of the first admin |
 
 ## Rules
 

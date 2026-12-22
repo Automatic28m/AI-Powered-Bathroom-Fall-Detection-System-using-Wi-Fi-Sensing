@@ -11,6 +11,8 @@ import { formatDateTime } from '@/lib/format'
 import { useDebouncedSearch, useList } from '@/lib/use-list'
 
 const PAGE_SIZE = 25
+// On a phone each date gets its own line
+const DATE_LABEL = 'flex basis-full items-center gap-2 text-sm text-ink-subtle sm:flex-1 sm:basis-0'
 
 /**
  * @typedef {object} AuditRow
@@ -108,23 +110,28 @@ export default function AuditLogViewer() {
             ))}
           </select>
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2 xl:col-span-1">
-            <input
-              type="date"
-              value={from}
-              onChange={onFilter(setFrom)}
-              max={to || undefined}
-              className="sedap-input w-auto flex-1"
-              aria-label="ตั้งแต่วันที่"
-            />
-            <span className="text-sm text-ink-subtle">ถึง</span>
-            <input
-              type="date"
-              value={to}
-              onChange={onFilter(setTo)}
-              min={from || undefined}
-              className="sedap-input w-auto flex-1"
-              aria-label="ถึงวันที่"
-            />
+            <label className={DATE_LABEL}>
+              <span className="w-11 shrink-0 sm:w-auto">ตั้งแต่</span>
+              <input
+                type="date"
+                value={from}
+                onChange={onFilter(setFrom)}
+                max={to || undefined}
+                className="sedap-input min-w-0 flex-1"
+                aria-label="ตั้งแต่วันที่"
+              />
+            </label>
+            <label className={DATE_LABEL}>
+              <span className="w-11 shrink-0 sm:w-auto">ถึง</span>
+              <input
+                type="date"
+                value={to}
+                onChange={onFilter(setTo)}
+                min={from || undefined}
+                className="sedap-input min-w-0 flex-1"
+                aria-label="ถึงวันที่"
+              />
+            </label>
             {filtered && (
               <button
                 type="button"
@@ -139,7 +146,7 @@ export default function AuditLogViewer() {
           </div>
         </div>
 
-        <div className="relative overflow-x-auto">
+        <div className="card-table relative">
           <table className="w-full min-w-[860px] text-left text-sm">
             <thead className="bg-subtle/60 text-xs font-semibold uppercase text-ink-muted">
               <tr>
@@ -172,29 +179,31 @@ export default function AuditLogViewer() {
                         <td className={`${TD} whitespace-nowrap text-ink`}>
                           {formatDateTime(row.createdAt)}
                         </td>
-                        <td className={TD}>
-                          <p className="font-semibold text-ink-muted">{actorName}</p>
-                          {row.actor ? (
-                            <p className="text-xs text-ink-subtle">{row.actor.fullName}</p>
-                          ) : (
-                            <p className="text-xs text-ink-subtle">
-                              {actorName === 'seed' ? 'ระบบ (seed)' : 'บัญชีถูกลบแล้ว'}
-                            </p>
-                          )}
+                        <td data-label="ผู้ดำเนินการ" className={TD}>
+                          <div>
+                            <p className="font-semibold text-ink-muted">{actorName}</p>
+                            {row.actor ? (
+                              <p className="text-xs text-ink-subtle">{row.actor.fullName}</p>
+                            ) : (
+                              <p className="text-xs text-ink-subtle">
+                                {actorName === 'seed' ? 'ระบบ (seed)' : 'บัญชีถูกลบแล้ว'}
+                              </p>
+                            )}
+                          </div>
                         </td>
-                        <td className={TD}>
+                        <td data-label="การกระทำ" className={TD}>
                           <span
                             className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${act.className}`}
                           >
                             {act.label}
                           </span>
                         </td>
-                        <td className={`${TD} text-ink`}>
+                        <td data-label="ข้อมูล" className={`${TD} text-ink`}>
                           {ENTITY_LABELS[
                             /** @type {keyof typeof ENTITY_LABELS} */ (row.entityType)
                           ] ?? row.entityType}
                         </td>
-                        <td className={`${TD} max-w-xs text-ink`}>
+                        <td data-label="รายละเอียด" className={`${TD} max-w-xs text-ink`}>
                           <span className="line-clamp-2">
                             {summaryOf(row.entityType, row.details)}
                           </span>

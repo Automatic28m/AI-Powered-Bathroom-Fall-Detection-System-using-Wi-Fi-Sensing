@@ -1,6 +1,7 @@
 // Fall events: list shape, who may see what, heatmap files (WA-16, WU-2, Design.md §5–§7)
 //
-// ai-service writes fall_events and the heatmap PNG; the web only reads them.
+// ai-service writes fall_events and the heatmap PNG; the web only reads them. The web
+// writes fall_reviews: the family's answer, real fall or false alarm.
 // heatmap_path is stored RELATIVE to DATA_DIR with forward slashes, like baselines
 // (e.g. "heatmaps/2026-12/42.png"). An absolute "/data/..." path is accepted too.
 
@@ -17,7 +18,22 @@ export const FALL_EVENT_SELECT = {
   bathroom: {
     select: { id: true, name: true, house: { select: { id: true, name: true } } },
   },
+  review: {
+    select: {
+      verdict: true,
+      note: true,
+      updatedAt: true,
+      reviewedBy: { select: { fullName: true } },
+    },
+  },
 }
+
+/**
+ * Falls that count in the numbers and the matrix: every detected fall, minus the ones
+ * the family marked as a false alarm.
+ * @type {import('@prisma/client').Prisma.FallEventWhereInput}
+ */
+export const COUNTED_FALLS = { OR: [{ review: { is: null } }, { review: { verdict: 'real' } }] }
 
 /**
  * @typedef {object} FallEventItem
@@ -27,6 +43,15 @@ export const FALL_EVENT_SELECT = {
  * @property {string} modelVersion
  * @property {Record<string, any>} result  e.g. { label, confidence, model, inference_ms }
  * @property {{ id: number, name: string, house: { id: number, name: string } }} bathroom
+ * @property {FallReviewItem | null} [review]  null until someone in the house answers
+ */
+
+/**
+ * @typedef {object} FallReviewItem
+ * @property {'real' | 'false_alarm'} verdict
+ * @property {string | null} note
+ * @property {Date | string} updatedAt
+ * @property {{ fullName: string } | null} reviewedBy
  */
 
 /**

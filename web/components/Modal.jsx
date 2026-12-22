@@ -27,7 +27,7 @@ export default function Modal({ open, title, onClose, children, maxWidth = 'max-
 
   return (
     <Portal>
-      <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto p-4 sm:items-center">
+      <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto p-3 sm:items-center sm:p-4">
         <div
           className="fixed inset-0 animate-fade-in bg-[#16142a]/35 backdrop-blur-sm"
           onClick={onClose}
@@ -37,9 +37,9 @@ export default function Modal({ open, title, onClose, children, maxWidth = 'max-
           role="dialog"
           aria-modal="true"
           aria-label={title}
-          className={`sedap-card relative w-full ${maxWidth} animate-pop-in p-6 shadow-pop sm:p-8`}
+          className={`sedap-card relative w-full ${maxWidth} animate-pop-in !bg-surface p-5 shadow-pop sm:p-8`}
         >
-          <div className="mb-6 flex items-start justify-between gap-4">
+          <div className="mb-5 flex items-start justify-between gap-4">
             <h2 className="text-xl font-semibold text-ink">{title}</h2>
             <button
               type="button"

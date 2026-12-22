@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { AlertTriangle, Bell, BellRing, Menu, Volume2, VolumeX } from 'lucide-react'
 import { useFallAlerts } from '@/components/falls/FallAlertsProvider'
+import { LogoMark, LogoText } from '@/components/Logo'
 import ThemeToggle from '@/components/ThemeToggle'
 import { apiRequest } from '@/lib/client-api'
 
@@ -26,19 +27,23 @@ export default function Topbar({ role, userName = 'ผู้ใช้งาน',
   const now = useNow()
 
   return (
-    <header className="flex flex-wrap items-center gap-3 pb-5 sm:gap-4">
-      {/* Mobile menu toggle */}
-      <button
-        type="button"
-        onClick={onMenuOpen}
-        className={`${ICON_BTN} text-ink-muted lg:hidden`}
-        aria-label="เปิดเมนู"
-      >
-        <Menu className="size-5" />
-      </button>
+    <header className="flex items-center gap-2.5 pb-4 sm:gap-4 sm:pb-5">
+      {/* Phone: admins open the menu drawer; users have the bottom menu instead */}
+      {role === 'admin' ? (
+        <button
+          type="button"
+          onClick={onMenuOpen}
+          className={`${ICON_BTN} text-ink-muted lg:hidden`}
+          aria-label="เปิดเมนู"
+        >
+          <Menu className="size-5" />
+        </button>
+      ) : (
+        <LogoMark className="size-10 shrink-0 lg:hidden" />
+      )}
 
       {/* Greeting + Bangkok date/time. No global search: each list page has its own. */}
-      <div className="min-w-0">
+      <div className="hidden min-w-0 sm:block">
         <p
           className="truncate text-xs font-medium text-ink-subtle sm:text-sm"
           suppressHydrationWarning
@@ -169,7 +174,7 @@ function LiveStatus({ live }) {
           className={`relative inline-flex size-2 rounded-full ${live ? 'bg-primary' : 'bg-warning'}`}
         />
       </span>
-      <span className="hidden md:inline">{live ? 'เชื่อมต่อสด' : 'กำลังเชื่อมต่อ…'}</span>
+      <span className="sr-only md:not-sr-only">{live ? 'เชื่อมต่อสด' : 'กำลังเชื่อมต่อ…'}</span>
     </span>
   )
 }

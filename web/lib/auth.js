@@ -33,6 +33,10 @@ export const auth = betterAuth({
   // Admins create every account (Scope 1.3.6), so public sign-up is off.
   emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 8 },
 
+  // Users change their profile and password through /api/me/profile and /api/me/password,
+  // which validate, limit tries and write the audit log. The built-in ones do none of that.
+  disabledPaths: ['/update-user', '/change-password', '/change-email'],
+
   user: {
     modelName: 'account',
     fields: { name: 'fullName' },

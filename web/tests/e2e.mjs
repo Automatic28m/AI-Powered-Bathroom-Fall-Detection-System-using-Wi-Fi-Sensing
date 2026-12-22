@@ -1,5 +1,5 @@
-// End-to-end test of the web app: WU-1 to WU-4 and WA-1 to WA-17, plus roles, SSE and
-// security checks. Local development ONLY.
+// End-to-end test of the web app: WU-1 to WU-4 and WA-1 to WA-17, plus fall reviews, the
+// user's own profile and password, roles, SSE and security checks. Local development ONLY.
 //
 //   1. Start the app (npm run dev, or npm run build + npm start) on http://localhost:3000
 //   2. npm run db:seed:test   (testadmin / testuser must exist)
@@ -12,6 +12,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { PrismaClient } from '@prisma/client'
+import { verifyPassword } from 'better-auth/crypto'
 import { createTestFall } from '../prisma/test-falls.mjs'
 
 if (process.env.NODE_ENV === 'production') {
@@ -61,17 +62,24 @@ class Client {
     const ct = res.headers.get('content-type') || ''
     let data = null
     if (ct.includes('json')) data = await res.json().catch(() => null)
+    else if (ct.includes('csv')) data = await res.text()
     else if (!ct.includes('event-stream')) await res.arrayBuffer()
     return { status: res.status, data, location: res.headers.get('location') || '', ct, res }
   }
   get(p) {
     return this.req('GET', p)
   }
-  async login(user, pass = '123456789') {
+  async login(user, pass = '123456789', { wait = true } = {}) {
     const isEmail = user.includes('@')
-    return this.req('POST', `/api/auth/sign-in/${isEmail ? 'email' : 'username'}`, {
+    const r = await this.req('POST', `/api/auth/sign-in/${isEmail ? 'email' : 'username'}`, {
       json: isEmail ? { email: user, password: pass } : { username: user, password: pass },
     })
+    // This script logs in more often than the login limit allows: wait, then try again
+    if (r.status !== 429 || !wait) return r
+    const seconds = Number(r.res.headers.get('x-retry-after')) || 60
+    console.log(`      login limit reached, waiting ${seconds} s`)
+    await new Promise((done) => setTimeout(done, (seconds + 1) * 1000))
+    return this.login(user, pass, { wait: false })
   }
 }
 
@@ -233,6 +241,59 @@ try {
   check('WA-5', 'turned on again → can log in', (await uc.login(u.email)).status === 200)
   r = await admin.req('PATCH', `/api/accounts/${admin2Id}`, { json: { isActive: false } })
   check('WA-5', 'turning an admin off → 403', r.status === 403, String(r.status))
+
+  // An admin corrects a user's details and resets their password
+  r = await admin.req('PATCH', `/api/accounts/${userId}`, {
+    json: { fullName: 'ผู้ใช้ แก้ชื่อแล้ว', phone: '081-999-8888' },
+  })
+  check(
+    'extra',
+    'admin edits a user: name and phone change, the rest stays',
+    r.status === 200 &&
+      r.data.fullName === 'ผู้ใช้ แก้ชื่อแล้ว' &&
+      r.data.phone === '0819998888' &&
+      r.data.email === u.email &&
+      r.data.isActive === true,
+    JSON.stringify(r.data)
+  )
+  r = await admin.req('PATCH', `/api/accounts/${userId}`, { json: { email: a2.email } })
+  check('extra', 'admin edit: taken email → 409', r.status === 409, String(r.status))
+  r = await admin.req('PATCH', `/api/accounts/${userId}`, { json: {} })
+  check('extra', 'admin edit: nothing to change → 400', r.status === 400, String(r.status))
+  r = await admin.req('PATCH', `/api/accounts/${admin2Id}`, { json: { fullName: 'x' } })
+  check('extra', 'admin edit: an admin account → 403', r.status === 403, String(r.status))
+
+  const pwUrl = `/api/accounts/${userId}/password`
+  r = await admin.req('PUT', pwUrl, { json: { newPassword: 'short' } })
+  check('extra', 'reset password: too short → 400', r.status === 400, String(r.status))
+  r = await uc.req('PUT', pwUrl, { json: { newPassword: 'resetpass1' } })
+  check('extra', 'reset password: a user → 403', r.status === 403, String(r.status))
+  r = await admin.req('PUT', `/api/accounts/${admin2Id}/password`, {
+    json: { newPassword: 'resetpass1' },
+  })
+  check('extra', 'reset password: an admin account → 403', r.status === 403, String(r.status))
+  r = await admin.req('PUT', pwUrl, { json: { newPassword: 'resetpass1' } })
+  check('extra', 'reset password → 204', r.status === 204, String(r.status))
+  const oldOut = (await uc.get('/api/me/house')).status
+  const oldLogin = (await new Client().login(u.username)).status
+  const resetLogin = (await uc.login(u.username, 'resetpass1')).status
+  check(
+    'extra',
+    'reset password: logged out everywhere, old one refused, new one works',
+    oldOut === 401 && oldLogin === 401 && resetLogin === 200,
+    `${oldOut} ${oldLogin} ${resetLogin}`
+  )
+  const pwAudit = await prisma.auditLog.findMany({
+    where: { entityType: 'account', entityId: String(userId) },
+  })
+  check(
+    'extra',
+    'reset password: in the audit log, without the password',
+    pwAudit.some((l) => l.details.password) && !JSON.stringify(pwAudit).includes('resetpass1')
+  )
+  // Back to the usual password, for the tests below
+  await admin.req('PUT', pwUrl, { json: { newPassword: u.password } })
+  await uc.login(u.username)
 
   const me = (await admin.get('/api/accounts?q=testadmin')).data.items[0]
   r = await admin.req('DELETE', `/api/accounts/${me.id}`)
@@ -579,18 +640,62 @@ try {
       after.totals.bathrooms === before.totals.bathrooms,
     `${JSON.stringify(before.totals)} → ${JSON.stringify(after.totals)}`
   )
+  const sumOf = (m) => m.flat().reduce((a, n) => a + n, 0)
+  for (const days of [7, 30, 90]) {
+    r = await admin.get(`/api/stats/falls?days=${days}`)
+    check(
+      'WA-16',
+      `matrix: ${days} days, 7 × 4 cells, sum = period total`,
+      r.data?.matrix?.length === 7 &&
+        r.data.matrix.every((row) => row.length === 4) &&
+        sumOf(r.data.matrix) === r.data.totals.period
+    )
+  }
   check(
     'WA-16',
-    'chart: 7 days, sum = period total',
-    after.series.length === 7 &&
-      after.series.reduce((a, d) => a + d.count, 0) === after.totals.period
+    '5 days refused (400)',
+    (await admin.get('/api/stats/falls?days=5')).status === 400
   )
   check(
     'WA-16',
-    'chart periods 14 and 30 work, 5 refused',
-    (await admin.get('/api/stats/falls?days=14')).data?.series?.length === 14 &&
-      (await admin.get('/api/stats/falls?days=30')).data?.series?.length === 30 &&
-      (await admin.get('/api/stats/falls?days=5')).status === 400
+    'falls per day: 90 days ending today, sum = 90-day total, today = falls today',
+    r.data?.series?.length === 90 &&
+      r.data.series.reduce((sum, d) => sum + d.count, 0) === r.data.totals.period &&
+      r.data.series.at(-1).count === r.data.totals.today
+  )
+  // The new fall's matrix cell, in Bangkok time (UTC+7, no daylight saving)
+  const bkk = new Date(new Date(fall.detectedAt).getTime() + 7 * 3_600_000)
+  const cellOfFall = { weekday: bkk.getUTCDay() || 7, slot: Math.floor(bkk.getUTCHours() / 6) }
+  const houseStats = (await admin.get(`/api/stats/falls?days=90&houseId=${houseId}`)).data
+  const houseList = (
+    await admin.get(
+      `/api/fall-events?houseId=${houseId}&from=${houseStats?.from}&counted=1&pageSize=1`
+    )
+  ).data
+  check(
+    'WA-16',
+    "matrix filtered by house = that house's falls; today still counts every house",
+    houseStats?.totals.period === houseList?.total &&
+      sumOf(houseStats.matrix) === houseList.total &&
+      houseStats.totals.today === after.totals.today,
+    `${houseStats?.totals.period} vs ${houseList?.total}`
+  )
+  r = await admin.get(
+    `/api/fall-events?houseId=${houseId}&from=${houseStats?.from}` +
+      `&weekday=${cellOfFall.weekday}&slot=${cellOfFall.slot}&counted=1&pageSize=50`
+  )
+  check(
+    'WA-16',
+    'matrix cell → history: ?weekday=&slot= lists that cell, count matches',
+    r.data?.items?.some((e) => e.id === fall.id) &&
+      r.data.total === houseStats.matrix[cellOfFall.weekday - 1][cellOfFall.slot],
+    `${JSON.stringify(cellOfFall)} total ${r.data?.total}`
+  )
+  check(
+    'WA-16',
+    'bad weekday/slot refused (400)',
+    (await admin.get('/api/fall-events?weekday=8')).status === 400 &&
+      (await admin.get('/api/fall-events?slot=4')).status === 400
   )
   r = await admin.get('/api/fall-events?pageSize=10')
   check(
@@ -649,6 +754,66 @@ try {
     where: { id: evil.id },
     data: { heatmapPath: `heatmaps/x/${evil.id}.png` },
   })
+
+  // CSV file and printable report: same filters as the history
+  section = 'WA-16 export & demo'
+  const csvRows = (text) => String(text).trim().split('\r\n').length - 1
+  r = await admin.get(`/api/fall-events/export?houseId=${houseId}`)
+  check(
+    'extra',
+    'CSV: the 2 falls of this house',
+    r.status === 200 && r.ct.startsWith('text/csv') && csvRows(r.data) === 2,
+    `${r.status} ${r.ct} ${String(r.data).slice(0, 200)}`
+  )
+  r = await admin.get(`/api/fall-events/export?houseId=${houseId}&real=1`)
+  check('extra', 'CSV: real=1 leaves out test falls', csvRows(r.data) === 0, String(r.data))
+  check(
+    'extra',
+    'CSV: a user → 403, a bad filter → 400',
+    (await uc.get('/api/fall-events/export')).status === 403 &&
+      (await admin.get('/api/fall-events/export?from=x')).status === 400
+  )
+  const reportAdmin = (await admin.get(`/admin/falls/report?houseId=${houseId}`)).status
+  const reportUser = await uc.get('/admin/falls/report')
+  check(
+    'extra',
+    'report page: 200 for an admin, a user is sent home',
+    reportAdmin === 200 && reportUser.status === 307 && reportUser.location.endsWith('/home'),
+    `${reportAdmin} ${reportUser.status} ${reportUser.location}`
+  )
+
+  // Demo button: only with ALLOW_FALL_SIMULATION=1 (the server reads the same .env)
+  r = await uc.req('POST', '/api/simulate-fall', { json: { bathroomId: b2 } })
+  check('extra', 'simulate a fall: a user → 403', r.status === 403, String(r.status))
+  r = await admin.req('POST', '/api/simulate-fall', { json: { bathroomId: b2 } })
+  if (process.env.ALLOW_FALL_SIMULATION !== '1') {
+    check('extra', 'simulate a fall: off by default', r.data?.error?.code === 'SIMULATION_OFF')
+  } else {
+    const simId = r.data?.id ?? 0
+    const simulated = await prisma.fallEvent.findUnique({ where: { id: simId } })
+    check(
+      'extra',
+      'simulate a fall → 201, marked as simulated',
+      r.status === 201 && simulated?.modelVersion === 'simulated' && simulated.bathroomId === b2,
+      JSON.stringify(r.data)
+    )
+    const simulatedCount = () => prisma.fallEvent.count({ where: { modelVersion: 'simulated' } })
+    // The button removes every simulated fall, so leave it alone when the developer has some
+    if ((await simulatedCount()) === 1) {
+      const all = await prisma.fallEvent.count()
+      r = await admin.req('DELETE', '/api/simulate-fall')
+      check(
+        'extra',
+        'remove simulated falls: only those',
+        r.data?.removed === 1 && (await prisma.fallEvent.count()) === all - 1,
+        JSON.stringify(r.data)
+      )
+    } else if (simulated) {
+      await prisma.fallEvent.delete({ where: { id: simId } })
+      const dir = path.resolve(process.env.DATA_DIR || './data')
+      await fs.rm(path.join(dir, ...simulated.heatmapPath.split('/')), { force: true })
+    }
+  }
 
   section = 'WU-2..4 user pages'
   r = await uc.get('/api/me/house')
@@ -709,6 +874,196 @@ try {
       .status === 403
   )
   check('', 'user gets 403 on stats', (await uc.get('/api/stats/falls')).status === 403)
+  r = await uc.get('/api/me/stats/falls?days=90')
+  const myList = (await uc.get(`/api/fall-events?from=${r.data?.from}&counted=1&pageSize=1`)).data
+  check(
+    'WU-2',
+    'my matrix: 7 × 4, own house only (= my fall list in the period)',
+    r.data?.matrix?.length === 7 &&
+      r.data.matrix.every((row) => row.length === 4) &&
+      r.data.total === myList?.total &&
+      r.data.matrix.flat().reduce((a, n) => a + n, 0) === r.data.total,
+    `${r.data?.total} vs ${myList?.total}`
+  )
+  check(
+    'WU-2',
+    'my matrix: 30 days by default, 7 works, 14 refused, admin 403',
+    (await uc.get('/api/me/stats/falls')).data?.days === 30 &&
+      (await uc.get('/api/me/stats/falls?days=7')).status === 200 &&
+      (await uc.get('/api/me/stats/falls?days=14')).status === 400 &&
+      (await admin.get('/api/me/stats/falls')).status === 403
+  )
+
+  // ------------------------------------------------------------ fall review
+  section = 'fall review'
+  const reviewUrl = `/api/fall-events/${fall.id}/review`
+  const countOf = async () => (await uc.get('/api/me/stats/falls?days=7')).data.total
+  const todayOf = async () => (await admin.get('/api/stats/falls')).data.totals.today
+  const [count0, today0] = [await countOf(), await todayOf()]
+  r = await uc.req('PUT', reviewUrl, { json: { verdict: 'false_alarm', note: ' ทำของหล่น ' } })
+  check(
+    '',
+    'user marks a false alarm with a note',
+    r.status === 200 &&
+      r.data.review?.verdict === 'false_alarm' &&
+      r.data.review.note === 'ทำของหล่น' &&
+      r.data.review.reviewedBy?.fullName,
+    JSON.stringify(r.data)
+  )
+  check(
+    '',
+    'a false alarm leaves the matrix and "falls today"',
+    (await countOf()) === count0 - 1 && (await todayOf()) === today0 - 1
+  )
+  check(
+    '',
+    'it stays in the full history, and the admin sees the answer',
+    (await admin.get(`/api/fall-events?houseId=${houseId}`)).data.items.find(
+      (e) => e.id === fall.id
+    )?.review?.verdict === 'false_alarm'
+  )
+  r = await uc.req('PUT', reviewUrl, { json: { verdict: 'real' } })
+  check(
+    '',
+    'changing it to a real fall counts it again',
+    r.data.review?.verdict === 'real' && r.data.review.note === null && (await countOf()) === count0
+  )
+  check(
+    '',
+    'another house → 404, admin → 403, no login → 401',
+    (await tuser.req('PUT', reviewUrl, { json: { verdict: 'real' } })).status === 404 &&
+      (await admin.req('PUT', reviewUrl, { json: { verdict: 'real' } })).status === 403 &&
+      (await anon.req('PUT', reviewUrl, { json: { verdict: 'real' } })).status === 401
+  )
+  check(
+    '',
+    'unknown answer or a note over 500 letters → 400',
+    (await uc.req('PUT', reviewUrl, { json: { verdict: 'maybe' } })).status === 400 &&
+      (await uc.req('PUT', reviewUrl, { json: { verdict: 'real', note: 'x'.repeat(501) } }))
+        .status === 400
+  )
+  r = await uc.req('DELETE', reviewUrl)
+  check('', 'the answer can be taken back', r.status === 200 && r.data.review === null)
+  const reviewLog = await prisma.auditLog.findMany({
+    where: { entityType: 'fall_review', entityId: String(fall.id) },
+    orderBy: { id: 'asc' },
+  })
+  check(
+    '',
+    'audit log: create, update, delete',
+    reviewLog.map((x) => x.action).join() === 'create,update,delete',
+    reviewLog.map((x) => x.action).join()
+  )
+
+  // ------------------------------------------------------------ own profile + password
+  section = 'profile'
+  const profile = (await uc.get('/api/me/profile')).data
+  check(
+    '',
+    'own profile, no password data',
+    profile?.username && !JSON.stringify(profile).match(/password/i)
+  )
+  const details = {
+    fullName: `ชื่อใหม่ ${RUN}`,
+    phone: '089-999-8888',
+    email: `new-${RUN}@t.local`,
+    address: 'ที่อยู่ใหม่',
+  }
+  r = await uc.req('PATCH', '/api/me/profile', {
+    json: { ...details, role: 'admin', username: 'hacked', houseId: 1, isActive: false },
+  })
+  const meDb = await prisma.account.findUnique({ where: { id: userId } })
+  check(
+    '',
+    'user edits name, phone, email, address and nothing else',
+    r.status === 200 &&
+      meDb.fullName === details.fullName &&
+      meDb.phone === '0899998888' &&
+      meDb.email === details.email &&
+      meDb.role === 'user' &&
+      meDb.username === profile.username &&
+      meDb.houseId === houseId &&
+      meDb.isActive,
+    JSON.stringify(r.data)
+  )
+  check(
+    '',
+    'taken email → 409, bad phone → 400, admin → 403',
+    (
+      await uc.req('PATCH', '/api/me/profile', {
+        json: { ...details, email: 'testadmin@fallwatch.local' },
+      })
+    ).status === 409 &&
+      (await uc.req('PATCH', '/api/me/profile', { json: { ...details, phone: '12' } })).status ===
+        400 &&
+      (await admin.get('/api/me/profile')).status === 403
+  )
+  const newPass = `new-pass-${RUN}`
+  const oldPass = u.password
+  // A second signed-in device, without spending a login try of the rate limit
+  const token = `e2e-${RUN}-other-device`
+  await prisma.session.create({
+    data: { userId, token, expiresAt: new Date(Date.now() + 3_600_000) },
+  })
+  r = await uc.req('PUT', '/api/me/password', {
+    json: { currentPassword: 'wrong-one', newPassword: newPass },
+  })
+  check('', 'wrong current password → 400', r.data?.error?.code === 'WRONG_PASSWORD')
+  r = await uc.req('PUT', '/api/me/password', {
+    json: { currentPassword: oldPass, newPassword: 'short' },
+  })
+  check('', 'new password under 8 letters → 400', r.data?.error?.code === 'VALIDATION_FAILED')
+  r = await uc.req('PUT', '/api/me/password', {
+    json: { currentPassword: oldPass, newPassword: newPass },
+  })
+  check(
+    '',
+    'password changed: this device stays in, the other is logged out',
+    r.status === 204 &&
+      (await uc.get('/api/me/house')).status === 200 &&
+      (await prisma.session.count({ where: { token } })) === 0,
+    `${r.status} ${JSON.stringify(r.data)}`
+  )
+  const credential = await prisma.authAccount.findFirst({ where: { userId } })
+  check(
+    '',
+    'only the new password matches now',
+    (await verifyPassword({ hash: credential.password, password: newPass })) &&
+      !(await verifyPassword({ hash: credential.password, password: oldPass }))
+  )
+  const codes = []
+  for (let i = 0; i < 6; i++) {
+    codes.push(
+      (
+        await uc.req('PUT', '/api/me/password', {
+          json: { currentPassword: `wrong-${i}`, newPassword: 'another-pass' },
+        })
+      ).status
+    )
+  }
+  check(
+    '',
+    '6th wrong try in a minute → 429',
+    codes.join() === '400,400,400,400,400,429',
+    codes.join()
+  )
+  check(
+    '',
+    'the built-in Better Auth routes that skip our checks are off',
+    (await uc.req('POST', '/api/auth/update-user', { json: { name: 'x' } })).status === 404 &&
+      (
+        await uc.req('POST', '/api/auth/change-password', {
+          json: { currentPassword: newPass, newPassword: oldPass },
+        })
+      ).status === 404
+  )
+  check(
+    '',
+    'no password in the audit log',
+    !JSON.stringify(
+      await prisma.auditLog.findMany({ where: { entityType: 'account', entityId: String(userId) } })
+    ).includes(newPass)
+  )
 
   // ------------------------------------------------------------ WA-17 audit log
   section = 'WA-17 audit log'
@@ -792,7 +1147,7 @@ try {
     r = await admin.get(p)
     check('', `admin page ${p} → 200`, r.status === 200, String(r.status))
   }
-  for (const p of ['/home', '/home/alerts']) {
+  for (const p of ['/home', '/home/alerts', '/home/first-aid', '/home/profile']) {
     r = await uc.get(p)
     check('', `user page ${p} → 200`, r.status === 200, String(r.status))
   }
@@ -803,7 +1158,7 @@ try {
   section = 'security'
   const statuses = []
   for (let i = 0; i < 7; i++)
-    statuses.push((await new Client().login('nobody-' + RUN, 'wrongwrong')).status)
+    statuses.push((await new Client().login('nobody-' + RUN, 'wrongwrong', { wait: false })).status)
   check(
     '',
     'login rate limit: 429 within 7 wrong tries/minute',

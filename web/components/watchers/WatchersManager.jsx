@@ -2,7 +2,7 @@
 
 // /admin/watchers: link users to a house (WA-13), choose watched bathrooms (WA-14),
 // change or remove a pairing (WA-15)
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import { BellOff, BellRing, Link2, Pencil, Search, Trash2 } from 'lucide-react'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import Notice, { useNotice } from '@/components/Notice'
@@ -121,96 +121,90 @@ export default function WatchersManager() {
           </select>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="card-table relative">
           <table className="w-full min-w-[820px] text-left text-sm">
             <thead className="bg-subtle/60 text-xs font-semibold uppercase text-ink-muted">
               <tr>
                 <th className={TH}>ผู้ใช้งาน</th>
                 <th className={TH}>บ้าน</th>
                 <th className={TH}>ห้องน้ำที่ติดตาม</th>
-                <th className={TH}>แจ้งเตือน</th>
                 <th className={`${TH} text-right`}>จัดการ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               <TableStates
-                colSpan={5}
+                colSpan={4}
                 loading={loading}
                 error={error}
                 empty={data.items.length === 0}
                 emptyText={search || houseId ? 'ไม่พบผู้ใช้งานที่ตรงกับเงื่อนไข' : 'ยังไม่มีบัญชีผู้ใช้งาน'}
               />
-              {data.items.map((/** @type {WatcherItem} */ a) => {
-                const rows = a.watches.length ? a.watches : [null]
-                return (
-                  <Fragment key={a.id}>
-                    {rows.map((w, i) => (
-                      <tr key={w ? w.bathroom.id : 'none'} className={i > 0 ? 'border-t-0' : ''}>
-                        {i === 0 && (
-                          <>
-                            <td className={`${TD} align-top`} rowSpan={rows.length}>
-                              <p className="font-semibold text-ink-muted">{a.username}</p>
-                              <p className="text-xs text-ink-subtle">{a.fullName}</p>
-                              {!a.isActive && (
-                                <span className="mt-1 inline-block rounded-full bg-line-strong/40 px-2 py-0.5 text-xs font-semibold text-secondary">
-                                  ปิดใช้งาน
-                                </span>
+              {data.items.map((/** @type {WatcherItem} */ a) => (
+                <tr key={a.id}>
+                  <td className={`${TD} align-top`}>
+                    <p className="font-semibold text-ink-muted">{a.username}</p>
+                    <p className="text-xs text-ink-subtle">{a.fullName}</p>
+                    {!a.isActive && (
+                      <span className="mt-1 inline-block rounded-full bg-line-strong/40 px-2 py-0.5 text-xs font-semibold text-secondary">
+                        ปิดใช้งาน
+                      </span>
+                    )}
+                  </td>
+                  <td data-label="บ้าน" className={`${TD} align-top text-ink`}>
+                    {a.house?.name ?? <span className="text-ink-subtle">ยังไม่ผูกบ้าน</span>}
+                  </td>
+                  <td className={`${TD} align-top`}>
+                    {a.watches.length === 0 ? (
+                      <span className="text-ink-subtle">ยังไม่ได้ติดตามห้องน้ำ</span>
+                    ) : (
+                      <ul className="space-y-1">
+                        {a.watches.map((w) => (
+                          <li
+                            key={w.bathroom.id}
+                            className="flex items-center gap-3 rounded-xl bg-subtle/60 py-0.5 pl-3 pr-1"
+                          >
+                            <span className="min-w-0 flex-1 text-ink">{w.bathroom.name}</span>
+                            <span
+                              className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold ${
+                                w.alertsEnabled ? 'text-primary-strong' : 'text-secondary'
+                              }`}
+                            >
+                              {w.alertsEnabled ? (
+                                <BellRing className="size-4" />
+                              ) : (
+                                <BellOff className="size-4" />
                               )}
-                            </td>
-                            <td className={`${TD} align-top text-ink`} rowSpan={rows.length}>
-                              {a.house?.name ?? <span className="text-ink-subtle">ยังไม่ผูกบ้าน</span>}
-                            </td>
-                          </>
-                        )}
-                        <td className={`${TD} text-ink`}>
-                          {w ? w.bathroom.name : <span className="text-ink-subtle">—</span>}
-                        </td>
-                        <td className={TD}>
-                          {w &&
-                            (w.alertsEnabled ? (
-                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-strong">
-                                <BellRing className="size-4" /> เปิด
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-secondary">
-                                <BellOff className="size-4" /> ปิด
-                              </span>
-                            ))}
-                        </td>
-                        <td className={`${TD} text-right`}>
-                          <div className="inline-flex gap-1">
-                            {i === 0 && (
-                              <button
-                                type="button"
-                                onClick={() => setForm({ account: a })}
-                                className="inline-flex size-9 items-center justify-center rounded-[10px] text-primary-strong transition-colors hover:bg-primary/15"
-                                aria-label={`แก้ไขการจับคู่ของ ${a.username}`}
-                                title="แก้ไขการจับคู่"
-                              >
-                                <Pencil className="size-4" />
-                              </button>
-                            )}
-                            {w && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setRemoveError('')
-                                  setRemoving({ account: a, bathroom: w.bathroom })
-                                }}
-                                className="inline-flex size-9 items-center justify-center rounded-[10px] text-danger transition-colors hover:bg-danger/15"
-                                aria-label={`เลิกจับคู่ ${a.username} กับ ${w.bathroom.name}`}
-                                title="ลบการจับคู่"
-                              >
-                                <Trash2 className="size-4" />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </Fragment>
-                )
-              })}
+                              {w.alertsEnabled ? 'แจ้งเตือน' : 'ปิดแจ้งเตือน'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRemoveError('')
+                                setRemoving({ account: a, bathroom: w.bathroom })
+                              }}
+                              className="inline-flex size-10 shrink-0 items-center justify-center rounded-[10px] text-danger transition-colors hover:bg-danger/15"
+                              aria-label={`เลิกจับคู่ ${a.username} กับ ${w.bathroom.name}`}
+                              title="ลบการจับคู่"
+                            >
+                              <Trash2 className="size-4" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
+                  <td className={`${TD} text-right align-top`}>
+                    <button
+                      type="button"
+                      onClick={() => setForm({ account: a })}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-[10px] px-3 text-xs font-semibold text-primary-strong transition-colors hover:bg-primary/15"
+                      aria-label={`แก้ไขการจับคู่ของ ${a.username}`}
+                    >
+                      <Pencil className="size-4" /> แก้ไข
+                    </button>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

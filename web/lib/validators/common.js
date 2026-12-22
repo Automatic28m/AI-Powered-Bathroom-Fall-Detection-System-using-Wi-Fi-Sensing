@@ -27,6 +27,16 @@ export const textSchema = (requiredMessage, max) =>
     .max(max)
     .refine((s) => !BROKEN_TEXT.test(s), { message: BROKEN_TEXT_MESSAGE })
 
+/** An optional note: trimmed, up to `max` characters; empty becomes null. @param {number} max */
+export const optionalTextSchema = (max) =>
+  z
+    .string()
+    .trim()
+    .max(max, `ไม่เกิน ${max} ตัวอักษร`)
+    .refine((s) => !BROKEN_TEXT.test(s), { message: BROKEN_TEXT_MESSAGE })
+    .nullish()
+    .transform((s) => s || null)
+
 /** Optional free-text search box (?q=). */
 export const searchSchema = z.string().trim().max(100).optional()
 

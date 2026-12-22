@@ -47,16 +47,16 @@ export default function GreetingTile({ name, alert = false, status, className = 
 
   return (
     <section
-      className={`sedap-card relative flex items-center gap-4 overflow-hidden p-6 sm:p-7 ${className}`}
+      className={`sedap-card relative flex items-center gap-4 overflow-hidden sm:p-7 ${className}`}
     >
       <div className="min-w-0 flex-1">
         <p
-          className="font-brand text-6xl font-bold leading-none tracking-[-0.05em] text-ink tabular-nums sm:text-7xl"
+          className="font-brand text-5xl font-bold leading-none tracking-[-0.05em] text-ink tabular-nums sm:text-7xl"
           suppressHydrationWarning
         >
           {time}
         </p>
-        <p className="mt-4 font-brand text-xl font-bold text-ink">
+        <p className="mt-3 font-brand text-xl font-bold text-ink">
           {partOfDay(hour)}, {name}
         </p>
         <p className="mt-1 text-sm text-ink-subtle" suppressHydrationWarning>

@@ -2,14 +2,11 @@
 
 // Floating glass sidebar (Crestly look). On desktop it folds to an icon rail with the
 // round button on its edge; the choice is kept (lib/theme.js RAIL_KEY). On phones it is
-// a drawer opened from the top bar. The signed-in user and logout sit at the bottom.
-import { useState } from 'react'
+// a drawer opened from the top bar (admins; users have BottomNav). The signed-in user and logout sit at the bottom.
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import {
   Activity,
-  Bell,
-  Building2,
   ChevronLeft,
   ClipboardList,
   Eye,
@@ -22,8 +19,9 @@ import {
   X,
 } from 'lucide-react'
 import { LogoMark, LogoText } from '@/components/Logo'
-import { authClient } from '@/lib/auth-client'
 import { RAIL_KEY } from '@/lib/theme'
+import { useSignOut } from '@/lib/use-sign-out'
+import { USER_NAV } from '@/lib/user-nav'
 
 const ADMIN_NAV = [
   { href: '/admin', label: 'ภาพรวมระบบ', icon: Activity },
@@ -33,11 +31,6 @@ const ADMIN_NAV = [
   { href: '/admin/bathrooms', label: 'ข้อมูลห้องน้ำ', icon: ShowerHead },
   { href: '/admin/watchers', label: 'ผู้ติดตามห้องน้ำ', icon: Eye },
   { href: '/admin/audit-log', label: 'บันทึกการใช้งาน', icon: ClipboardList },
-]
-
-const USER_NAV = [
-  { href: '/home', label: 'บ้านของฉัน', icon: Building2 },
-  { href: '/home/alerts', label: 'ตั้งค่าการแจ้งเตือน', icon: Bell },
 ]
 
 function toggleRail() {
@@ -68,16 +61,8 @@ export default function Sidebar({
   onClose,
 }) {
   const pathname = usePathname()
-  const router = useRouter()
-  const [signingOut, setSigningOut] = useState(false)
+  const { signOut, signingOut } = useSignOut()
   const navItems = role === 'admin' ? ADMIN_NAV : USER_NAV
-
-  async function handleSignOut() {
-    setSigningOut(true)
-    await authClient.signOut()
-    router.replace('/login')
-    router.refresh()
-  }
 
   return (
     <>
@@ -193,7 +178,7 @@ export default function Sidebar({
               </div>
               <button
                 type="button"
-                onClick={handleSignOut}
+                onClick={signOut}
                 disabled={signingOut}
                 className="flex size-9 shrink-0 items-center justify-center rounded-xl text-ink-subtle transition-colors hover:bg-danger/10 hover:text-danger-strong disabled:opacity-50"
                 aria-label="ออกจากระบบ"

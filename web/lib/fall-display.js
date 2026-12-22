@@ -1,4 +1,14 @@
 // Display helpers for fall events (WA-16, WU-2). Safe to import in the browser.
+import { TEST_MODEL_VERSIONS } from '@/prisma/test-model-versions.mjs'
+
+/**
+ * A fall made by the seed script or the demo button, not detected by the model.
+ * @param {{ modelVersion: string }} event
+ */
+export const isTestFall = (event) => TEST_MODEL_VERSIONS.includes(event.modelVersion)
+
+/** Shown next to a fall that is not real */
+export const TEST_FALL_LABEL = 'ข้อมูลทดสอบ'
 
 /**
  * AI confidence 0–1 as a whole percent, e.g. 0.912 → "91%".
@@ -6,18 +16,6 @@
  */
 export function formatConfidence(confidence) {
   return `${Math.round(confidence * 100)}%`
-}
-
-/**
- * Chart axis label for a Bangkok day "YYYY-MM-DD", e.g. "1 ธ.ค."
- * @param {string} day
- */
-export function formatDayShort(day) {
-  return new Intl.DateTimeFormat('th-TH', {
-    timeZone: 'Asia/Bangkok',
-    day: 'numeric',
-    month: 'short',
-  }).format(new Date(`${day}T00:00:00+07:00`))
 }
 
 /**
@@ -50,4 +48,16 @@ export function formatAgo(value, now = new Date()) {
   if (abs < 86_400) return rtf.format(Math.round(seconds / 3600), 'hour')
   if (abs < 30 * 86_400) return rtf.format(Math.round(seconds / 86_400), 'day')
   return rtf.format(Math.round(seconds / (30 * 86_400)), 'month')
+}
+
+/**
+ * Chart axis label for a Bangkok day "YYYY-MM-DD", e.g. "1 ธ.ค."
+ * @param {string} day
+ */
+export function formatDayShort(day) {
+  return new Intl.DateTimeFormat('th-TH', {
+    timeZone: 'Asia/Bangkok',
+    day: 'numeric',
+    month: 'short',
+  }).format(new Date(`${day}T00:00:00+07:00`))
 }

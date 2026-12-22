@@ -12,6 +12,8 @@ export const AUDIT_ENTITY_TYPES = /** @type {const} */ ([
   'bathroom',
   'baseline',
   'bathroom_watcher',
+  'fall_review',
+  'simulated_fall',
 ])
 
 export const listAuditLogsQuerySchema = z

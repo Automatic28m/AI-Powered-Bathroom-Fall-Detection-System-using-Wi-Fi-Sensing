@@ -73,7 +73,7 @@ Use the Tailwind class names on the left. Hex values are for reference only.
 | `bg-surface`         | `#fbfbfe` | `#171a27` | Glass cards (at `--glass-alpha`), inputs, active nav item        |
 | `bg-subtle`          | `#f2f1f9` | `#1f2233` | Table header, hover, segmented control track, empty placeholders |
 | `border-line`        | `#deddec` | `#2c2f42` | Input borders, table dividers                                    |
-| `border-line-strong` | `#c8c6dc` | `#3e415a` | Input hover, "no falls" chart stubs                              |
+| `border-line-strong` | `#c8c6dc` | `#3e415a` | Input hover                                                      |
 
 Glass cards have their own edge: `--glass-edge` (white 75 % in light, white 8 % in dark).
 
@@ -173,8 +173,8 @@ Wix Madefor Display has no Thai letters, so Thai text falls through to IBM Plex 
 ### 4.2 Dashboards
 
 - **Admin `/admin`:** greeting tile (`components/GreetingTile.jsx`: clock, "สวัสดีตอนเช้า/บ่าย/เย็น/ค่ำ", date,
-  one status line, mascot) beside four stat tiles; the falls chart (7 / 14 / 30 days) beside the calibration
-  donut; bathroom status cards; latest falls table.
+  one status line, mascot) beside four stat tiles; falls per day (7 / 30 / 90 days) beside the calibration
+  donut; the falls matrix (own 7 / 30 / 90 days); bathroom status cards; latest falls table.
 - **User `/home`:** same greeting tile (falls today in the user's house), two stat tiles (bathrooms watched,
   members), latest falls table.
 - The mascot is happy when there is no fall today and worried (frown, sweat drop) when there is.
@@ -249,9 +249,10 @@ page once), a desktop notification when the tab is not in focus, and a flashing 
 
 ### 5.6 Charts
 
-- **Falls per day** (`FallsPerDayChart`): red gradient bars with rounded tops, dashed grid, value labels when
-  14 days or fewer; days with no falls are short grey stubs. The chart re-mounts when the period changes, so
-  the bars grow from the floor.
+- **Falls per day** (`FallsPerDayChart`, admin only): `danger` bars; a day with no falls is a short grey stub. This is
+  the chart the project scope asks for, so it comes before the matrix and opens on 7 days.
+- **Falls by day and time** (`FallMatrix`): 7 weekdays × 4 parts of the day, one sentence above it naming the
+  busiest part. Cells show the count on three steps of `danger`; a cell with no falls is empty `subtle`.
 - **Calibration** (`CalibrationDonut`): ring with "ok / total" in the middle; ปกติ `primary`, ควรปรับเทียบใหม่
   `warning`, ยังไม่ได้ปรับเทียบ `secondary`.
 

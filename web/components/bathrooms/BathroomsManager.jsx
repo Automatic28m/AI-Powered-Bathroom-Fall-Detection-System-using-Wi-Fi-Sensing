@@ -85,7 +85,7 @@ export default function BathroomsManager() {
           </select>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="card-table relative">
           <table className="w-full min-w-[900px] text-left text-sm">
             <thead className="bg-subtle/60 text-xs font-semibold uppercase text-ink-muted">
               <tr>
@@ -110,16 +110,24 @@ export default function BathroomsManager() {
               {data.items.map((/** @type {BathroomItem} */ b) => (
                 <tr key={b.id} className="hover:bg-subtle/50">
                   <td className={`${TD} font-semibold text-ink-muted`}>{b.name}</td>
-                  <td className={`${TD} text-ink`}>{b.house.name}</td>
-                  <td className={`${TD} font-mono text-xs text-ink`}>{b.rxMac}</td>
-                  <td className={`${TD} text-ink`}>
+                  <td data-label="บ้าน" className={`${TD} text-ink`}>
+                    {b.house.name}
+                  </td>
+                  <td data-label="Rx MAC" className={`${TD} font-mono text-xs text-ink`}>
+                    {b.rxMac}
+                  </td>
+                  <td data-label="ปรับเทียบล่าสุด" className={`${TD} text-ink`}>
                     {b.lastCalibratedAt ? formatDate(b.lastCalibratedAt) : '—'}
                   </td>
-                  <td className={TD}>
+                  <td data-label="การปรับเทียบ" className={TD}>
                     <CalibrationBadge calibration={b.calibration} showDue />
                   </td>
-                  <td className={`${TD} text-center text-ink`}>{b.watcherCount}</td>
-                  <td className={`${TD} text-ink-subtle`}>{formatDateTime(b.createdAt)}</td>
+                  <td data-label="ผู้ติดตาม" className={`${TD} text-center text-ink`}>
+                    {b.watcherCount}
+                  </td>
+                  <td data-label="วันที่เพิ่ม" className={`${TD} text-ink-subtle`}>
+                    {formatDateTime(b.createdAt)}
+                  </td>
                   <td className={`${TD} text-right`}>
                     <button
                       type="button"

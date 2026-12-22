@@ -2,9 +2,11 @@
 
 // /home/alerts (WU-3, WU-4, Wireframes.md §8): each bathroom the user watches with
 // one switch for email alerts. The switch saves at once (PATCH /api/me/watchers/:id)
-// and goes back if saving fails.
+// and goes back if saving fails. Below it, the alarm sound of this device.
 import { useState } from 'react'
 import { Mail, ShowerHead } from 'lucide-react'
+import SoundSettings from '@/components/home/SoundSettings'
+import Switch from '@/components/Switch'
 import Notice, { useNotice } from '@/components/Notice'
 import { apiRequest } from '@/lib/client-api'
 import { useMyHouse } from '@/lib/use-my-house'
@@ -55,7 +57,7 @@ export default function AlertSettings() {
       <div>
         <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">ตั้งค่าการแจ้งเตือน</h1>
         <p className="mt-1 text-sm text-ink-subtle">
-          เลือกห้องน้ำที่ต้องการรับอีเมลแจ้งเตือนทันทีเมื่อตรวจพบการล้ม
+          เลือกห้องน้ำที่ต้องการรับอีเมล และตั้งเสียงเตือนของอุปกรณ์นี้
         </p>
       </div>
 
@@ -67,6 +69,10 @@ export default function AlertSettings() {
       )}
 
       <section className="sedap-card p-0">
+        <h2 className="flex items-center gap-2 px-5 pt-5 font-brand text-base font-bold text-ink sm:px-6">
+          <Mail className="size-[18px] text-ink-subtle" />
+          อีเมลแจ้งเตือนรายห้อง
+        </h2>
         <ul className="divide-y divide-line">
           {!me &&
             !error &&
@@ -95,38 +101,23 @@ export default function AlertSettings() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-ink-muted">{w.bathroom.name}</p>
-                  <p className="text-xs text-ink-subtle">{me.house?.name}</p>
+                  <p className="text-xs text-ink-subtle">
+                    {on ? 'รับอีเมลเมื่อพบการล้ม' : 'ปิดอยู่ จะไม่ได้รับอีเมล'}
+                  </p>
                 </div>
-                <span
-                  className={`hidden items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold sm:inline-flex ${
-                    on ? 'bg-primary/15 text-primary-strong' : 'bg-secondary/15 text-secondary'
-                  }`}
-                >
-                  <Mail className="size-3.5" />
-                  {on ? 'เปิดรับแจ้งเตือนทาง Email' : 'ปิดรับแจ้งเตือน'}
-                </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={on}
-                  aria-label={`แจ้งเตือนทางอีเมล ${w.bathroom.name}`}
+                <Switch
+                  on={on}
+                  label={`แจ้งเตือนทางอีเมล ${w.bathroom.name}`}
                   disabled={saving.has(w.bathroom.id)}
                   onClick={() => toggle(w)}
-                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-60 ${
-                    on ? 'bg-accent' : 'bg-line-strong'
-                  }`}
-                >
-                  <span
-                    className={`inline-block size-5 rounded-full bg-surface shadow transition-transform ${
-                      on ? 'translate-x-6' : 'translate-x-1'
-                    }`}
-                  />
-                </button>
+                />
               </li>
             )
           })}
         </ul>
       </section>
+
+      <SoundSettings />
     </div>
   )
 }

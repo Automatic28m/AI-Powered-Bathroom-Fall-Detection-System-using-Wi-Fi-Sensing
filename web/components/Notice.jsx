@@ -59,7 +59,7 @@ export default function Notice({ notice, inline = false, onClose }) {
         role={error ? 'alert' : 'status'}
         // key: the slide-in plays again for each new message
         key={notice.message}
-        className="fixed bottom-4 right-4 z-[70] flex w-[calc(100%-2rem)] max-w-sm animate-toast-in items-start gap-3 glass rounded-2xl p-4 shadow-pop sm:bottom-6 sm:right-6"
+        className="fixed bottom-24 right-4 z-[70] flex w-[calc(100%-2rem)] max-w-sm animate-toast-in items-start gap-3 glass rounded-2xl p-4 shadow-pop sm:right-6 lg:bottom-6"
       >
         <span
           className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${

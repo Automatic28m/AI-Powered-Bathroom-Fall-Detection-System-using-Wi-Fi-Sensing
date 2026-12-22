@@ -88,6 +88,7 @@ Split-screen layout (Sedap `auth-layout`):
 
 - Filters: house, bathroom (enabled after a house is picked), Bangkok date range, reset. Newest first.
 - The bathroom list loads the chosen house's bathrooms. Rows that arrive over SSE are tinted red with a "ใหม่" badge.
+- `[CSV]` and `[รายงาน / PDF]` next to the title use the current filters. The report (`/admin/falls/report`) is a plain A4 page without the menu: totals, per bathroom, day × time, list of falls.
 
 ---
 

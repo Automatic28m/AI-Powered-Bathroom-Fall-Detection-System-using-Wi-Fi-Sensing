@@ -23,6 +23,11 @@ enum AlertStatus {
   failed
 }
 
+enum FallVerdict {
+  real
+  false_alarm
+}
+
 enum AuditAction {
   create
   update
@@ -60,6 +65,7 @@ model Account {
   watchedBathrooms  BathroomWatcher[]
   alertDeliveries   AlertDelivery[]
   auditLogs         AuditLog[]
+  fallReviews       FallReview[]
   sessions          Session[]
   authAccounts      AuthAccount[]
 
@@ -157,9 +163,30 @@ model FallEvent {
 
   bathroom        Bathroom        @relation(fields: [bathroomId], references: [id], onDelete: Cascade)
   alertDeliveries AlertDelivery[]
+  review          FallReview?
 
   @@index([bathroomId, detectedAt(sort: Desc)])
   @@map("fall_events")
+}
+
+// -------------------------------------------------------------
+// 6b. Fall Reviews (written by Next.js): the family says whether a detected fall
+//     was real or a false alarm. A separate table, so fall_events stays
+//     written by ai-service only. One review per fall; a new one replaces it.
+// -------------------------------------------------------------
+model FallReview {
+  fallEventId  Int         @id @map("fall_event_id")
+  verdict      FallVerdict
+  note         String?
+  // NULL if the reviewer's account is deleted
+  reviewedById Int?        @map("reviewed_by")
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+
+  fallEvent  FallEvent @relation(fields: [fallEventId], references: [id], onDelete: Cascade)
+  reviewedBy Account?  @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@map("fall_reviews")
 }
 
 // -------------------------------------------------------------

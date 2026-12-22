@@ -1,17 +1,25 @@
 'use client'
 
-// Segmented control for the chart period (7 / 14 / 30 days). The white pill slides to
-// the chosen button.
+// Segmented control for the chart period (7 / 14 / 30 days) or any other short choice
+// (pass format for the button text). The white pill slides to the chosen button.
 
 /**
  * @param {{
- *   value: number,
- *   options: readonly number[],
- *   onChange: (days: number) => void,
+ *   value: T,
+ *   options: readonly T[],
+ *   onChange: (value: T) => void,
  *   label?: string,
+ *   format?: (value: T) => string,
  * }} props
+ * @template {number | string} T
  */
-export default function PeriodSwitch({ value, options, onChange, label = 'ช่วงเวลาของกราฟ' }) {
+export default function PeriodSwitch({
+  value,
+  options,
+  onChange,
+  label = 'ช่วงเวลาของกราฟ',
+  format = (d) => `${d} วัน`,
+}) {
   const index = Math.max(0, options.indexOf(value))
   return (
     <div
@@ -39,7 +47,7 @@ export default function PeriodSwitch({ value, options, onChange, label = 'ช่
             d === value ? 'text-ink' : 'text-ink-subtle hover:text-ink'
           }`}
         >
-          {d} วัน
+          {format(d)}
         </button>
       ))}
     </div>

@@ -60,6 +60,27 @@ FIXED = {
 # ======================================================================================
 # 1. Model and one-word scoring
 # ======================================================================================
+def speed_up_patch_embed(model):
+    """Run the image patch layer as a matrix product instead of conv3d.
+
+    Its kernel size equals its stride and each input is exactly one patch, so both compute the same
+    sum. conv3d took about 4 s per window with torch 2.9.0 (cu128) on the RTX 3050; the product takes ms.
+    """
+    import torch.nn.functional as F
+
+    for module in model.modules():
+        if type(module).__name__.endswith("VisionPatchEmbed"):
+            conv = module.proj
+            if tuple(conv.kernel_size) != tuple(conv.stride) or any(conv.padding) or conv.groups != 1:
+                raise SystemExit("the patch layer is not a plain patch projection; keep conv3d")
+
+            def forward(x, conv=conv):
+                x = x.reshape(-1, conv.weight[0].numel()).to(conv.weight.dtype)
+                return F.linear(x, conv.weight.flatten(1), conv.bias)
+
+            module.forward = forward
+
+
 class Scorer:
     """Wraps processor + model. score() returns the two logits (normal, fall) of the first answer token."""
 
@@ -71,6 +92,7 @@ class Scorer:
         self.processor = AutoProcessor.from_pretrained(model_id)
         self.model = AutoModelForImageTextToText.from_pretrained(model_id, torch_dtype=torch.bfloat16)
         self.model.to(device)
+        speed_up_patch_embed(self.model)
         tok = self.processor.tokenizer
         ids = [tok.encode(w, add_special_tokens=False)[0] for w in ("normal", "fall")]
         if ids[0] == ids[1]:

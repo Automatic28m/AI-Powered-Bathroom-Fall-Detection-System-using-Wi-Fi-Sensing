@@ -173,8 +173,8 @@ Wix Madefor Display has no Thai letters, so Thai text falls through to IBM Plex 
 ### 4.2 Dashboards
 
 - **Admin `/admin`:** greeting tile (`components/GreetingTile.jsx`: clock, "สวัสดีตอนเช้า/บ่าย/เย็น/ค่ำ", date,
-  one status line, mascot) beside four stat tiles; falls per day (7 / 30 / 90 days) beside the calibration
-  donut; the falls matrix (own 7 / 30 / 90 days); bathroom status cards; latest falls table.
+  one status line, mascot) beside four stat tiles; falls per day (7 / 14 / 30 days) beside the calibration
+  donut; the falls matrix (own 7 / 14 / 30 days); bathroom status cards; latest falls table.
 - **User `/home`:** same greeting tile (falls today in the user's house), two stat tiles (bathrooms watched,
   members), latest falls table.
 - The mascot is happy when there is no fall today and worried (frown, sweat drop) when there is.

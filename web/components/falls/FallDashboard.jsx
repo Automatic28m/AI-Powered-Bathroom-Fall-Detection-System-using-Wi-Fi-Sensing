@@ -2,7 +2,7 @@
 
 // /admin dashboard (WA-16, Wireframes.md §2), Crestly "Today" layout: greeting tile with
 // the mascot, stat tiles, then one "fall statistics" card that switches between falls per
-// day and the day × time matrix (one 7/30/90-day period and house/bathroom filter for both);
+// day and the day × time matrix (one 7/14/30-day period and house/bathroom filter for both);
 // a matrix cell opens /admin/falls for that weekday and slot. Calibration status, bathroom
 // status cards and the latest falls of every house. Reloads by itself on each new fall (SSE).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -43,7 +43,7 @@ const VIEW_LABELS = { daily: 'รายวัน', matrix: 'วัน × ช่�
  * @typedef {object} FallStats
  * @property {number} days
  * @property {string} from first Bangkok day of the period
- * @property {{ day: string, count: number }[]} series falls per day, last 90 days, oldest first
+ * @property {{ day: string, count: number }[]} series falls per day, last 30 days, oldest first
  * @property {number[][]} matrix 7 weekdays (Monday first) × 4 six-hour slots
  * @property {{ today: number, period: number, houses: number, bathrooms: number }} totals
  * @property {{ ok: number, due: number, never: number }} calibration

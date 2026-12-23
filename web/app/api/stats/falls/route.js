@@ -1,6 +1,6 @@
 // /api/stats/falls?days=30: numbers for the admin dashboard (WA-16). Admin only.
 //   from          first Bangkok day of the period, "YYYY-MM-DD"
-//   series        falls per Bangkok day for the last 90 days, whatever `days` is: the chart
+//   series        falls per Bangkok day for the last 30 days, whatever `days` is: the chart
 //                 shows the end of it, so its period changes without a new request
 //   matrix        falls in the last `days` days, today included, by Bangkok weekday ×
 //                 6-hour slot: 7 rows (Monday first) of 4 counts (00–06, … 18–24)

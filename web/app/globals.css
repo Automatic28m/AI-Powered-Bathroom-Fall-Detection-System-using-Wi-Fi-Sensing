@@ -29,6 +29,16 @@
     --c-secondary: 107 105 132;
     --c-on-danger: 255 255 255;
 
+    /* Tx/Rx device lights: green, yellow, red, grey, each with a chip background */
+    --c-state-ok: 22 135 90;
+    --c-state-ok-bg: 217 243 230;
+    --c-state-warn: 168 106 0;
+    --c-state-warn-bg: 251 236 205;
+    --c-state-bad: 194 51 31;
+    --c-state-bad-bg: 251 224 218;
+    --c-state-unknown: 107 105 132;
+    --c-state-unknown-bg: 233 232 241;
+
     /* ---- BACKGROUND PICTURE ----------------------------------------------------
        The bathroom behind the app and the login page. To use another picture, put
        the file in public/backgrounds/ and change these two lines (one per mode).
@@ -61,6 +71,15 @@
     --c-info: 111 219 230;
     --c-secondary: 150 148 175;
     --c-on-danger: 42 13 8;
+
+    --c-state-ok: 95 220 160;
+    --c-state-ok-bg: 23 58 44;
+    --c-state-warn: 242 192 114;
+    --c-state-warn-bg: 61 48 24;
+    --c-state-bad: 255 155 136;
+    --c-state-bad-bg: 69 32 26;
+    --c-state-unknown: 166 164 191;
+    --c-state-unknown-bg: 42 44 61;
 
     --scene-image: url('/backgrounds/bathroom-dark.svg');
     --scene-wash: linear-gradient(180deg, rgb(10 12 24 / 0.4), rgb(12 15 24 / 0.62));

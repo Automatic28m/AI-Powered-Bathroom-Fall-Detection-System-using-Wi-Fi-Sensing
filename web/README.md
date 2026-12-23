@@ -44,10 +44,11 @@ Scope against chapter 1 §1.3: [`ScopeChecklist.md`](../docs/ScopeChecklist.md).
 
 - Users edit their own profile and password (`/home/profile`), and mark each fall as real or a false alarm, with a note. This adds the table `fall_reviews`: run `npx prisma migrate dev` (migration `0004`, to be reviewed by พัลลภ). False alarms leave the counts and the matrix, not the history.
 - First aid guide (`/home/first-aid`), linked from the red banner. Alarm settings per device (`/home/alerts`): sound, volume, ring until acknowledged.
-- Falls by day and time: 7 days × 4 parts of the day (was 8 three-hour slots), over 7/30/90 days. On the admin dashboard it comes after the falls-per-day bar chart (the chart in the scope, WA-16; 7 days first).
+- Falls by day and time: 7 days × 4 parts of the day (was 8 three-hour slots), over 7/14/30 days. On the admin dashboard it comes after the falls-per-day bar chart (the chart in the scope, WA-16; 7 days first).
 - Phones: tables become cards (`.card-table` in `app/globals.css`), users get a bottom menu.
 - Accounts: admins edit a user's name, phone, email and address, and set a new password for a user who forgot theirs (logs the user out everywhere). User accounts only.
 - Fall history: CSV file and a printable report (`/admin/falls/report`, print → save as PDF), both with the filters of the page. `&real=1` leaves out test and simulated falls: use it for any number that goes into the thesis.
+- Bathrooms page: Tx/Rx device status (green / yellow / red) and a 3D room per bathroom. **Mock data** made in the browser ([`lib/mock-devices.js`](lib/mock-devices.js)) until the gateway reports device status.
 - Demo button "จำลองการล้ม" on the admin dashboard, only with `ALLOW_FALL_SIMULATION=1`. Test and simulated falls carry a "ข้อมูลทดสอบ" badge everywhere.
 
 **Next:** (1) Run `npm run test:e2e`, commit the changes above and open a PR into `develop`. (2) Agree with พัลลภ on

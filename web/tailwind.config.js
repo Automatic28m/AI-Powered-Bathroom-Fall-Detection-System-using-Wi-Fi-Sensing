@@ -32,6 +32,17 @@ module.exports = {
         secondary: v('secondary'),
         // Text on a filled danger / ink button: white in light mode, dark in dark mode
         'on-danger': v('on-danger'),
+        // Tx/Rx device lights (components/bathrooms/DeviceStatus.jsx)
+        state: {
+          ok: v('state-ok'),
+          'ok-bg': v('state-ok-bg'),
+          warn: v('state-warn'),
+          'warn-bg': v('state-warn-bg'),
+          bad: v('state-bad'),
+          'bad-bg': v('state-bad-bg'),
+          unknown: v('state-unknown'),
+          'unknown-bg': v('state-unknown-bg'),
+        },
       },
       borderRadius: {
         card: '22px',

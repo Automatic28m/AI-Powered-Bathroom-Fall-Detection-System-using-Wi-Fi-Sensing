@@ -46,4 +46,4 @@ The login page takes its pastel, pill-button style from public landing-page exam
 
 ## npm packages
 
-Packages installed through npm (Next.js, React, Prisma, Better Auth, Tailwind CSS, Recharts, Lucide icons and others) keep their own licenses. Each one is listed in `package.json`, and its license file is in `node_modules/<package>/`.
+Packages installed through npm (Next.js, React, Prisma, Better Auth, Tailwind CSS, Recharts, three.js, Lucide icons and others) keep their own licenses. Each one is listed in `package.json`, and its license file is in `node_modules/<package>/`.

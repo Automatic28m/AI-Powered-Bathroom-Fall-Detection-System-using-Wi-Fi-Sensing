@@ -641,7 +641,7 @@ try {
     `${JSON.stringify(before.totals)} → ${JSON.stringify(after.totals)}`
   )
   const sumOf = (m) => m.flat().reduce((a, n) => a + n, 0)
-  for (const days of [7, 30, 90]) {
+  for (const days of [7, 14, 30]) {
     r = await admin.get(`/api/stats/falls?days=${days}`)
     check(
       'WA-16',
@@ -658,15 +658,15 @@ try {
   )
   check(
     'WA-16',
-    'falls per day: 90 days ending today, sum = 90-day total, today = falls today',
-    r.data?.series?.length === 90 &&
+    'falls per day: 30 days ending today, sum = 30-day total, today = falls today',
+    r.data?.series?.length === 30 &&
       r.data.series.reduce((sum, d) => sum + d.count, 0) === r.data.totals.period &&
       r.data.series.at(-1).count === r.data.totals.today
   )
   // The new fall's matrix cell, in Bangkok time (UTC+7, no daylight saving)
   const bkk = new Date(new Date(fall.detectedAt).getTime() + 7 * 3_600_000)
   const cellOfFall = { weekday: bkk.getUTCDay() || 7, slot: Math.floor(bkk.getUTCHours() / 6) }
-  const houseStats = (await admin.get(`/api/stats/falls?days=90&houseId=${houseId}`)).data
+  const houseStats = (await admin.get(`/api/stats/falls?days=30&houseId=${houseId}`)).data
   const houseList = (
     await admin.get(
       `/api/fall-events?houseId=${houseId}&from=${houseStats?.from}&counted=1&pageSize=1`
@@ -874,7 +874,7 @@ try {
       .status === 403
   )
   check('', 'user gets 403 on stats', (await uc.get('/api/stats/falls')).status === 403)
-  r = await uc.get('/api/me/stats/falls?days=90')
+  r = await uc.get('/api/me/stats/falls?days=30')
   const myList = (await uc.get(`/api/fall-events?from=${r.data?.from}&counted=1&pageSize=1`)).data
   check(
     'WU-2',
@@ -887,10 +887,11 @@ try {
   )
   check(
     'WU-2',
-    'my matrix: 30 days by default, 7 works, 14 refused, admin 403',
+    'my matrix: 30 days by default, 7 and 14 work, 90 refused, admin 403',
     (await uc.get('/api/me/stats/falls')).data?.days === 30 &&
       (await uc.get('/api/me/stats/falls?days=7')).status === 200 &&
-      (await uc.get('/api/me/stats/falls?days=14')).status === 400 &&
+      (await uc.get('/api/me/stats/falls?days=14')).status === 200 &&
+      (await uc.get('/api/me/stats/falls?days=90')).status === 400 &&
       (await admin.get('/api/me/stats/falls')).status === 403
   )
 

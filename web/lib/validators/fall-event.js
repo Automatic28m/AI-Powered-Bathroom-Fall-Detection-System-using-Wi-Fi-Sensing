@@ -26,8 +26,8 @@ export const listFallEventsQuerySchema = z
   })
 
 // The periods of the day × time matrix (Wireframes.md §2 "กรองช่วงเวลา"). 7 days stays
-// because the project scope (§1.3.6) names it; 30 is the default, as it shows a pattern.
-export const MATRIX_DAYS = /** @type {const} */ ([7, 30, 90])
+// because the project scope (§1.3.6) names it as the example; the longer ones show a pattern.
+export const MATRIX_DAYS = /** @type {const} */ ([7, 14, 30])
 
 const daysSchema = z.coerce
   .number()

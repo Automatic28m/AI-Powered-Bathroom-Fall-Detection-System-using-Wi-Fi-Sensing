@@ -1,8 +1,9 @@
 'use client'
 
-// /admin/bathrooms: list + calibration status (WA-10, WA-11), add (WA-9), edit + baseline (WA-12)
+// /admin/bathrooms: list + calibration status (WA-10, WA-11), add (WA-9), edit + baseline (WA-12),
+// Tx/Rx device status with a 3D view (mock data for now, lib/mock-devices.js)
 import { useState } from 'react'
-import { Pencil, Plus, Search } from 'lucide-react'
+import { Box, Pencil, Plus, Search } from 'lucide-react'
 import Notice, { useNotice } from '@/components/Notice'
 import Pagination from '@/components/Pagination'
 import TableStates, { TD, TH } from '@/components/TableStates'
@@ -11,6 +12,8 @@ import { formatDate, formatDateTime } from '@/lib/format'
 import { useDebouncedSearch, useList } from '@/lib/use-list'
 import BathroomFormModal from './BathroomFormModal'
 import CalibrationBadge from './CalibrationBadge'
+import { DeviceStatusCell, DeviceSummary } from './DeviceStatus'
+import DeviceStatusModal from './DeviceStatusModal'
 
 const PAGE_SIZE = 20
 
@@ -29,6 +32,9 @@ export default function BathroomsManager() {
   const [notice, flash, closeNotice] = useNotice()
   /** @type {[{ mode: 'create' } | { mode: 'edit', bathroom: BathroomItem } | null, Function]} */
   const [form, setForm] = useState(null)
+  const [deviceId, setDeviceId] = useState(/** @type {number | null} */ (null))
+  /** @type {BathroomItem[]} */
+  const items = data.items
   const months = /** @type {any} */ (data).recalibrationMonths ?? 6
 
   return (
@@ -37,7 +43,8 @@ export default function BathroomsManager() {
         <div>
           <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">จัดการข้อมูลห้องน้ำ</h1>
           <p className="mt-1 text-sm text-ink-subtle">
-            เพิ่มห้องน้ำ แก้ไข Rx MAC และอัปโหลด baseline (ควรปรับเทียบใหม่ทุก {months} เดือน)
+            เพิ่มห้องน้ำ แก้ไข Rx MAC อัปโหลด baseline (ควรปรับเทียบใหม่ทุก {months} เดือน) และดูสถานะอุปกรณ์
+            Tx/Rx แบบเรียลไทม์
           </p>
         </div>
         <button
@@ -55,7 +62,7 @@ export default function BathroomsManager() {
       {housesError && <Notice inline notice={{ message: housesError, tone: 'error' }} />}
 
       <div className="sedap-card p-0">
-        <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center sm:p-6">
+        <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:flex-wrap sm:items-center sm:p-6">
           <div className="relative flex-1">
             <input
               type="search"
@@ -83,15 +90,24 @@ export default function BathroomsManager() {
               </option>
             ))}
           </select>
+          {items.length > 0 && (
+            <div className="sm:basis-full">
+              <DeviceSummary
+                bathroomIds={items.map((b) => b.id)}
+                partial={data.total > items.length}
+              />
+            </div>
+          )}
         </div>
 
         <div className="card-table relative">
-          <table className="w-full min-w-[900px] text-left text-sm">
+          <table className="w-full min-w-[1080px] text-left text-sm">
             <thead className="bg-subtle/60 text-xs font-semibold uppercase text-ink-muted">
               <tr>
                 <th className={TH}>ชื่อห้อง</th>
                 <th className={TH}>บ้าน</th>
                 <th className={TH}>Rx MAC</th>
+                <th className={TH}>สถานะอุปกรณ์</th>
                 <th className={TH}>ปรับเทียบล่าสุด</th>
                 <th className={TH}>การปรับเทียบ</th>
                 <th className={`${TH} text-center`}>ผู้ติดตาม</th>
@@ -101,20 +117,31 @@ export default function BathroomsManager() {
             </thead>
             <tbody className="divide-y divide-line">
               <TableStates
-                colSpan={8}
+                colSpan={9}
                 loading={loading}
                 error={error}
-                empty={data.items.length === 0}
+                empty={items.length === 0}
                 emptyText={search || houseId ? 'ไม่พบห้องน้ำที่ตรงกับเงื่อนไข' : 'ยังไม่มีห้องน้ำในระบบ'}
               />
-              {data.items.map((/** @type {BathroomItem} */ b) => (
+              {items.map((b) => (
                 <tr key={b.id} className="hover:bg-subtle/50">
-                  <td className={`${TD} font-semibold text-ink-muted`}>{b.name}</td>
+                  <td className={`${TD} font-semibold text-ink-muted`}>
+                    <button
+                      type="button"
+                      onClick={() => setDeviceId(b.id)}
+                      className="text-left hover:text-primary-strong hover:underline"
+                    >
+                      {b.name}
+                    </button>
+                  </td>
                   <td data-label="บ้าน" className={`${TD} text-ink`}>
                     {b.house.name}
                   </td>
                   <td data-label="Rx MAC" className={`${TD} font-mono text-xs text-ink`}>
                     {b.rxMac}
+                  </td>
+                  <td data-label="สถานะอุปกรณ์" className={TD}>
+                    <DeviceStatusCell bathroomId={b.id} />
                   </td>
                   <td data-label="ปรับเทียบล่าสุด" className={`${TD} text-ink`}>
                     {b.lastCalibratedAt ? formatDate(b.lastCalibratedAt) : '—'}
@@ -128,7 +155,15 @@ export default function BathroomsManager() {
                   <td data-label="วันที่เพิ่ม" className={`${TD} text-ink-subtle`}>
                     {formatDateTime(b.createdAt)}
                   </td>
-                  <td className={`${TD} text-right`}>
+                  <td className={`${TD} whitespace-nowrap text-right`}>
+                    <button
+                      type="button"
+                      onClick={() => setDeviceId(b.id)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 text-xs font-semibold text-accent transition-colors hover:bg-accent/15"
+                      aria-label={`ดูสถานะอุปกรณ์แบบ 3D ของ ${b.name}`}
+                    >
+                      <Box className="size-4" /> ดู 3D
+                    </button>
                     <button
                       type="button"
                       onClick={() => setForm({ mode: 'edit', bathroom: b })}
@@ -153,6 +188,17 @@ export default function BathroomsManager() {
           onPage={setPage}
         />
       </div>
+
+      <p className="px-1 text-xs text-ink-subtle">
+        สถานะอุปกรณ์ Tx/Rx เป็นข้อมูลจำลอง ยังไม่ได้เชื่อมกับ gateway จริง กด “ดู 3D” หรือชื่อห้องเพื่อดูรายละเอียด
+      </p>
+
+      <DeviceStatusModal
+        bathroom={items.find((b) => b.id === deviceId) ?? null}
+        bathrooms={items}
+        onSelect={setDeviceId}
+        onClose={() => setDeviceId(null)}
+      />
 
       <BathroomFormModal
         state={form}

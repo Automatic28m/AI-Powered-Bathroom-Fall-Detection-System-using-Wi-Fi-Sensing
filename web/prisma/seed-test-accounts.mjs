@@ -111,7 +111,7 @@ async function seedTestHouse() {
 }
 
 // Fake falls spread over the last 7 days (Bangkok time), for the dashboard chart,
-// history and heatmaps (WA-16, WU-2), plus OLDER_FALLS further back for the 30/90-day
+// history and heatmaps (WA-16, WU-2), plus OLDER_FALLS further back for the 30-day
 // day × time matrix. Old fake falls are removed first, so each run gives a fresh set.
 // Real falls (from ai-service) are never touched.
 // [days ago, hour, minute, which bathroom, confidence]

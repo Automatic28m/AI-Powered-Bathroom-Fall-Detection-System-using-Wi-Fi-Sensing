@@ -1,6 +1,6 @@
 // /api/me/stats/falls?days=30: the day × time matrix of the user's own house (WU-2).
 // User only. A user with no house gets an all-zero matrix.
-//   days     7, 30 or 90
+//   days     7, 14 or 30
 //   from     first Bangkok day of the period, "YYYY-MM-DD"
 //   matrix   7 rows (Monday first) of 4 counts (00–06, … 18–24), Bangkok time
 //   total    falls in the period, false alarms left out

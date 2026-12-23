@@ -1,7 +1,7 @@
 'use client'
 
 // /home (WU-2, Wireframes.md §8): the user's house, how many bathrooms they watch,
-// family in the same house, the day × time matrix of the house's falls (7/30/90 days, false alarms left out),
+// family in the same house, the day × time matrix of the house's falls (7/14/30 days, false alarms left out),
 // and the latest falls of the house with their heatmaps. Tapping a matrix cell narrows
 // the table to that weekday and time slot. New falls arrive over SSE and reload both.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'

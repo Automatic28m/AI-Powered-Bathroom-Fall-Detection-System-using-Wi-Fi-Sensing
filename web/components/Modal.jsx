@@ -12,9 +12,17 @@ import Portal from '@/components/Portal'
  *   onClose: () => void,
  *   children: React.ReactNode,
  *   maxWidth?: string,
+ *   className?: string,
  * }} props
  */
-export default function Modal({ open, title, onClose, children, maxWidth = 'max-w-lg' }) {
+export default function Modal({
+  open,
+  title,
+  onClose,
+  children,
+  maxWidth = 'max-w-lg',
+  className = '',
+}) {
   useEffect(() => {
     if (!open) return undefined
     /** @param {KeyboardEvent} e */
@@ -37,7 +45,7 @@ export default function Modal({ open, title, onClose, children, maxWidth = 'max-
           role="dialog"
           aria-modal="true"
           aria-label={title}
-          className={`sedap-card relative w-full ${maxWidth} animate-pop-in !bg-surface p-5 shadow-pop sm:p-8`}
+          className={`sedap-card relative w-full ${maxWidth} animate-pop-in !bg-surface p-5 shadow-pop sm:p-8 ${className}`}
         >
           <div className="mb-5 flex items-start justify-between gap-4">
             <h2 className="text-xl font-semibold text-ink">{title}</h2>

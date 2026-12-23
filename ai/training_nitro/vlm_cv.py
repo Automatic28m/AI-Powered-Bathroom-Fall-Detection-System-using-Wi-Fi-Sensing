@@ -58,6 +58,7 @@ CV = {
     "vram_cap_gb": 3.6,
 }
 RIDGE = 1.0
+REFERENCES = ("LINEAR", "TEACHER")  # not a VLM: no settings file per fold, no cost table
 CHECKPOINT_SECONDS = 120
 STOP = {"asked": False}
 
@@ -164,7 +165,7 @@ def keep_train_val(images, samples):
     return images[keep], samples[keep].reset_index(drop=True)
 
 
-def assign_folds(samples):
+def assign_folds(samples, count=FOLDS):
     """take_id -> fold. Consecutive blocks of trials per person, dataset version and activity, so
     neighbouring recordings stay together, like the time-block split of train_nitro.py."""
     cols = ["take_id", "volunteer", "gen", "activity"]
@@ -172,7 +173,7 @@ def assign_folds(samples):
     takes["trial"] = [int((re.findall(r"\d+", t) or ["0"])[-1]) for t in takes.take_id]
     takes = takes.sort_values(["volunteer", "gen", "activity", "trial", "take_id"])
     groups = takes.groupby(["volunteer", "gen", "activity"])
-    fold = groups.cumcount() * FOLDS // groups.take_id.transform("size")
+    fold = groups.cumcount() * count // groups.take_id.transform("size")
     return dict(zip(takes.take_id, fold.astype(int)))
 
 
@@ -300,8 +301,10 @@ def lr_factor(step, total):
     return 0.5 * (1 + math.cos(math.pi * min(1.0, (step - warm) / max(1, total - warm))))
 
 
-def train(scorer, images, samples, parts, arm, size, seed, smoke, checkpoint):
-    """Trains one fold, from its checkpoint when there is one."""
+def train(scorer, images, samples, parts, arm, size, seed, smoke, checkpoint, loss_of=None):
+    """Trains one fold, from its checkpoint when there is one.
+
+    loss_of(logits, label, window index) replaces the cross-entropy (vlm_distill.py)."""
     import torch
     import torch.nn.functional as F
 
@@ -361,7 +364,7 @@ def train(scorer, images, samples, parts, arm, size, seed, smoke, checkpoint):
             y = torch.tensor([int(fall[i])], device=scorer.device)
             with autocast(scorer.device):
                 z = scorer.logits(rgb_of(images, i, size, step, flip)).unsqueeze(0)
-            loss = F.cross_entropy(z, y)
+            loss = loss_of(z, y, i) if loss_of else F.cross_entropy(z, y)
             (loss / CV["accum_steps"]).backward()
             if epoch == 1 and n == 1:
                 check_gradients(scorer, arm)
@@ -415,13 +418,24 @@ def run_name(arm, size, seed):
     return f"{arm}_{size}px_s{seed}"
 
 
-def run_fold(args, images, samples, folds, arm, k):
+def pick_device(smoke=False):
+    import torch
+
+    if torch.cuda.is_available():
+        return "cuda"
+    if not smoke:
+        raise SystemExit("no CUDA GPU: run check_setup.bat first")
+    return "cpu"
+
+
+def run_fold(args, images, samples, folds, arm, k, extra=None):
+    """extra: {"suffix", "key", "loss_of"} of an experiment that changes the loss only."""
     import numpy as np
     import pandas as pd
     import torch
     import vlm_train
 
-    out = cv_dir() / run_name(arm, args.size, args.seed)
+    out = cv_dir() / (run_name(arm, args.size, args.seed) + (extra["suffix"] if extra else ""))
     if (out / f"fold{k}.json").is_file() and not args.smoke:
         print(f"{out.name} fold {k}: already done, skipped")
         return None
@@ -430,9 +444,7 @@ def run_fold(args, images, samples, folds, arm, k):
         return None
     print(f"=== {out.name} fold {k}", flush=True)
     parts = fold_parts(samples, folds, k)
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    if device == "cpu" and not args.smoke:
-        raise SystemExit("no CUDA GPU: run check_setup.bat first")
+    device = pick_device(args.smoke)
     if device == "cuda":
         memory = torch.cuda.get_device_properties(0).total_memory / 2**30
         torch.cuda.set_per_process_memory_fraction(min(1.0, CV["vram_cap_gb"] / memory))
@@ -451,11 +463,14 @@ def run_fold(args, images, samples, folds, arm, k):
         "settings": CV,
         "fold_hash": fold_hash(folds),
     }
+    if extra:
+        key["extra"] = extra["key"]
     if args.smoke:
         shutil.rmtree(cv_dir() / "smoke", ignore_errors=True)
     folder = cv_dir() / "smoke" if args.smoke else out
     checkpoint = Checkpoint(folder / f"fold{k}.pt", key)
     fold_args = (images, samples, parts, arm, args.size, args.seed, args.smoke, checkpoint)
+    fold_args += (extra["loss_of"],) if extra else ()
     history, per_epoch = train(scorer, *fold_args)
     if args.smoke:  # the checkpoint must also work with the real model on this computer
         if not checkpoint.path.is_file():
@@ -508,6 +523,8 @@ def run_fold(args, images, samples, folds, arm, k):
         "gpu": torch.cuda.get_device_name(0) if device == "cuda" else None,
         "versions": versions(),
     }
+    if extra:
+        info["extra"] = extra["key"]
     # Written last: this file marks the fold as finished.
     partial = out / f"fold{k}.json.partial"
     partial.write_text(json.dumps(info, indent=2))
@@ -699,7 +716,7 @@ def load_runs(root):
         files = [folder / f"fold{k}.csv" for k in range(FOLDS)]
         marks = [folder / f"fold{k}.json" for k in range(FOLDS)]
         complete = all(f.is_file() for f in files)
-        if folder.name != "LINEAR":
+        if folder.name not in REFERENCES:
             complete = complete and all(f.is_file() for f in marks)
         if not complete:
             print(f"{folder.name}: not all {FOLDS} folds are finished, left out")
@@ -751,7 +768,7 @@ def write_report(root):
             clear = "yes" if low > 0 or high < 0 else "no"
             lines.append(f"| {a} -> {b} | {d:+.3f} | {low:+.3f} to {high:+.3f} | {clear} |")
     lines += ["", "## Conditions for the final training", ""]
-    checks = {n: decide(m) for n, m in table.items() if n != "LINEAR"}
+    checks = {n: decide(m) for n, m in table.items() if n not in REFERENCES}
     for name, c in checks.items():
         lines.append(f"- {name}: {'PASS' if all(c.values()) else 'not passed'}")
         lines += [f"  - [{'x' if ok else ' '}] {what}" for what, ok in c.items()]
@@ -797,25 +814,29 @@ def parse_args(argv=None):
     return args
 
 
+def load_data():
+    """Images, rows and folds of the 334 train and val takes."""
+    tn.check_paths()
+    sys.path.insert(0, str(Path(tn.REPO_DIR) / "ai"))
+    sys.dont_write_bytecode = True
+    # Always the full cache of variant D, also for --smoke, so a smoke test checks the real data.
+    images, samples = tn.load_or_build(argparse.Namespace(smoke=False, rebuild=False, variant="D"))
+    images, samples = keep_train_val(images, samples)
+    folds = assign_folds(samples)
+    takes = samples.drop_duplicates("take_id")
+    expected = sum(vlm_data.EXPECTED_TAKES[s] for s in ("train", "val"))
+    if len(takes) != expected:
+        raise SystemExit(f"{len(takes)} takes instead of {expected}: the dataset is not DS-004")
+    print(f"{len(takes)} takes, fold hash {fold_hash(folds)}")
+    return images, samples, folds
+
+
 def main(argv=None):
     args = parse_args(argv)
     if args.arms:
         signal.signal(signal.SIGINT, ask_to_stop)
     if args.arms or args.linear:
-        tn.check_paths()
-        sys.path.insert(0, str(Path(tn.REPO_DIR) / "ai"))
-        sys.dont_write_bytecode = True
-        # Always the full cache of variant D, also for --smoke, so a smoke test checks the real data.
-        images, samples = tn.load_or_build(
-            argparse.Namespace(smoke=False, rebuild=False, variant="D")
-        )
-        images, samples = keep_train_val(images, samples)
-        folds = assign_folds(samples)
-        takes = samples.drop_duplicates("take_id")
-        expected = sum(vlm_data.EXPECTED_TAKES[s] for s in ("train", "val"))
-        if len(takes) != expected:
-            raise SystemExit(f"{len(takes)} takes instead of {expected}: the dataset is not DS-004")
-        print(f"{len(takes)} takes, fold hash {fold_hash(folds)}")
+        images, samples, folds = load_data()
         if args.linear:
             run_linear(images, samples, folds)
         hours = 0.0

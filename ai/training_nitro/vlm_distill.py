@@ -248,7 +248,7 @@ def read_scores(folds, k):
     for job in (job for job in jobs() if job[0] == k):
         if not job_done(folds, *job):
             raise SystemExit("the teachers are not finished: run --teachers first")
-        frames.append(pd.read_csv(job_file(*job).with_suffix(".csv")))
+        frames.append(pd.read_csv(job_file(*job).with_suffix(".csv")).assign(block=job[2]))
     return pd.concat(frames, ignore_index=True)
 
 
@@ -276,12 +276,31 @@ def teacher_quality(samples, folds):
     return aucs
 
 
+def held_out_quality(folds):
+    """AUC of the teachers per fold, on the takes that the arms of vlm_cv.py are scored on.
+
+    As in the soft labels, only the seeds are averaged. Every inner block gives one AUC, and a fold
+    gets the mean of its blocks. The TEACHER row averages all models, so it is not used here.
+    """
+    aucs = []
+    for k in range(vlm_cv.FOLDS):
+        d = read_scores(folds, k)
+        d = d[d.part == "val"]
+        mean = d.groupby(["block", "take_id", "start_s", "label"], as_index=False).p_fall.mean()
+        blocks = [
+            vlm_metrics.auc_roc((g.label == "fall").to_numpy(), g.p_fall.tolist())
+            for _, g in mean.groupby("block")
+        ]
+        aucs.append(sum(blocks) / len(blocks))
+    return aucs
+
+
 def write_reference(folds):
     """R(2+1)D on the same held-out takes: the mean of all teachers of a fold."""
     for k in range(vlm_cv.FOLDS):
         d = read_scores(folds, k)
         d = d[d.part != "soft"]
-        columns = [c for c in d.columns if c != "p_fall"]
+        columns = [c for c in d.columns if c not in ("p_fall", "block")]
         mean = d.groupby(columns, as_index=False, dropna=False).p_fall.mean()
         mean.assign(fold=k).to_csv(teacher_dir() / f"fold{k}.csv", index=False)
 
@@ -321,10 +340,16 @@ def arm_auc(arm, size, seed):
 
 
 def check_teacher(samples, folds, args):
-    """A teacher that ranks worse than the student has nothing to teach."""
-    quality = teacher_quality(samples, folds)
-    teacher, student = sum(quality) / len(quality), arm_auc(args.arm, args.size, args.seed)
-    print(f"soft label AUC {teacher:.3f}, {args.arm} without a teacher {student:.3f}")
+    """A teacher that ranks worse than the student has nothing to teach.
+
+    Both are compared on the held-out takes. The soft labels are for training takes, so their AUC
+    is only printed.
+    """
+    student = arm_auc(args.arm, args.size, args.seed)
+    quality, soft = held_out_quality(folds), teacher_quality(samples, folds)
+    teacher = sum(quality) / len(quality)
+    print(f"held-out AUC: teacher {teacher:.3f}, {args.arm} without a teacher {student:.3f}")
+    print(f"soft label AUC {sum(soft) / len(soft):.3f} (training takes, not compared)")
     if teacher < student:
         raise SystemExit("TEACHER TOO WEAK: stop here and report")
 

@@ -164,14 +164,53 @@ def test_teacher_of_other_settings_is_refused(chain, monkeypatch):
         vd.job_done(folds, 0, 42, 0)
 
 
-def test_weak_teacher_and_missing_stage_1_stop_the_students(chain, monkeypatch):
+def saved_teachers(chain, margin):
+    """Teacher files as --teachers leaves them; margin(part, seed, j) > 0 ranks falls higher."""
     _, kept, folds = chain.data
-    monkeypatch.setattr(vd, "teacher_quality", lambda *a: [0.8, 0.8, 0.8])
-    with pytest.raises(SystemExit, match="is not finished"):
-        vd.check_teacher(kept, folds, chain.args)
-    stage_1(chain, 1.0)
+    for job in vd.jobs():
+        k, seed, j = job
+        frames = []
+        for name, indices in vd.teacher_parts(kept, folds, k, j).items():
+            if name != "train":
+                d = kept.loc[indices].assign(part=name)
+                sign = np.where(d.label == "fall", 1, -1)
+                frames.append(d.assign(p_fall=0.5 + sign * margin(name, seed, j)))
+        path = vd.job_file(*job)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        pd.concat(frames).to_csv(path.with_suffix(".csv"), index=False)
+        path.write_text(json.dumps({"key": vd.job_key(folds, *job)}))
+
+
+def test_teacher_that_is_better_on_the_held_out_takes_may_teach(chain, capsys):
+    _, kept, folds = chain.data
+    stage_1(chain, 0.1)
+    saved_teachers(chain, lambda part, *_: 0.4 if part == "val" else -0.4)
+    vd.check_teacher(kept, folds, chain.args)
+    assert "held-out AUC: teacher 1.000" in capsys.readouterr().out
+
+
+def test_teacher_that_is_worse_on_the_held_out_takes_stops_the_students(chain):
+    _, kept, folds = chain.data
+    stage_1(chain, 0.1)
+    saved_teachers(chain, lambda part, *_: -0.4 if part == "val" else 0.4)
     with pytest.raises(SystemExit, match="TOO WEAK"):
         vd.check_teacher(kept, folds, chain.args)
+
+
+def test_missing_stage_1_stops_the_students(chain):
+    _, kept, folds = chain.data
+    saved_teachers(chain, lambda *_: 0.4)
+    with pytest.raises(SystemExit, match="is not finished"):
+        vd.check_teacher(kept, folds, chain.args)
+
+
+def test_held_out_quality_averages_the_seeds_but_not_the_blocks(chain):
+    """Seed means rank right in 3 of 4 blocks: 0.75. All models together would give 1.0,
+    single models 0.5."""
+    _, _, folds = chain.data
+    margins = {False: {42: 0.4, 43: -0.1}, True: {42: -0.2, 43: 0.1}}
+    saved_teachers(chain, lambda part, seed, j: margins[j == 3][seed])
+    assert vd.held_out_quality(folds) == pytest.approx([0.75, 0.75, 0.75])
 
 
 def test_whole_chain_from_the_command_line(chain, monkeypatch, capsys):

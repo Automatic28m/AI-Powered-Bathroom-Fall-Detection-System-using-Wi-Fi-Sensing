@@ -3,16 +3,17 @@
 // /admin/audit-log: view and filter the log of additions, edits and deletions (WA-17):
 // who did it, what kind of action, on what, and when
 import { Fragment, useState } from 'react'
-import { ChevronDown, RotateCcw, Search } from 'lucide-react'
+import { ChevronDown, RotateCcw } from 'lucide-react'
+import PageHeader from '@/components/PageHeader'
 import Pagination from '@/components/Pagination'
-import TableStates, { TD, TH } from '@/components/TableStates'
+import SearchInput from '@/components/SearchInput'
+import StatusText from '@/components/StatusText'
+import TableStates from '@/components/TableStates'
 import { ACTION_LABELS, ENTITY_LABELS, detailLines, summaryOf } from '@/lib/audit-display'
 import { formatDateTime } from '@/lib/format'
 import { useDebouncedSearch, useList } from '@/lib/use-list'
 
 const PAGE_SIZE = 25
-// On a phone each date gets its own line
-const DATE_LABEL = 'flex basis-full items-center gap-2 text-sm text-ink-subtle sm:flex-1 sm:basis-0'
 
 /**
  * @typedef {object} AuditRow
@@ -59,30 +60,28 @@ export default function AuditLogViewer() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">
-          บันทึกการใช้งานระบบ (Audit Log)
-        </h1>
-        <p className="mt-1 text-sm text-ink-subtle">
-          ประวัติการเพิ่ม แก้ไข และลบข้อมูลทั้งหมด ว่าใครทำ ทำอะไร และเมื่อไร
-        </p>
-      </div>
+    <div className="hub-sheet">
+      <PageHeader
+        title="บันทึกการใช้งาน"
+        subtitle="ประวัติการเพิ่ม แก้ไข และลบข้อมูล ว่าใครทำ ทำอะไร และเมื่อไร"
+        note={
+          loading && !data.total
+            ? 'กำลังโหลด…'
+            : filtered
+              ? `พบ ${badRange ? 0 : data.total} รายการ`
+              : `${data.total} รายการในระบบ`
+        }
+      />
 
-      <div className="sedap-card p-0">
+      <div className="sedap-card">
         {/* Filters */}
-        <div className="grid gap-3 border-b border-line p-4 sm:grid-cols-2 sm:p-6 xl:grid-cols-[1fr_10rem_12rem_auto]">
-          <div className="relative sm:col-span-2 xl:col-span-1">
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="ค้นหาผู้ดำเนินการ / ชื่อบัญชี บ้าน หรือห้องน้ำ..."
-              className="sedap-input pr-11"
-              aria-label="ค้นหาบันทึก"
-            />
-            <Search className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-ink-subtle" />
-          </div>
+        <div className="hub-filters">
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="ค้นหาผู้ดำเนินการ / ชื่อบัญชี บ้าน หรือห้องน้ำ..."
+            label="ค้นหาบันทึก"
+          />
           <select
             value={action}
             onChange={onFilter(setAction)}
@@ -109,58 +108,53 @@ export default function AuditLogViewer() {
               </option>
             ))}
           </select>
-          <div className="flex flex-wrap items-center gap-2 sm:col-span-2 xl:col-span-1">
-            <label className={DATE_LABEL}>
-              <span className="w-11 shrink-0 sm:w-auto">ตั้งแต่</span>
+          <div className="contents">
+            <label className="hub-date">
+              <span>ตั้งแต่</span>
               <input
                 type="date"
                 value={from}
                 onChange={onFilter(setFrom)}
                 max={to || undefined}
-                className="sedap-input min-w-0 flex-1"
+                className="sedap-input"
                 aria-label="ตั้งแต่วันที่"
               />
             </label>
-            <label className={DATE_LABEL}>
-              <span className="w-11 shrink-0 sm:w-auto">ถึง</span>
+            <label className="hub-date">
+              <span>ถึง</span>
               <input
                 type="date"
                 value={to}
                 onChange={onFilter(setTo)}
                 min={from || undefined}
-                className="sedap-input min-w-0 flex-1"
+                className="sedap-input"
                 aria-label="ถึงวันที่"
               />
             </label>
             {filtered && (
-              <button
-                type="button"
-                onClick={reset}
-                className="sedap-btn-outline h-12"
-                title="ล้างตัวกรอง"
-              >
+              <button type="button" onClick={reset} className="sedap-btn-outline">
                 <RotateCcw className="size-4" />
-                <span className="xl:sr-only">ล้างตัวกรอง</span>
+                ล้างตัวกรอง
               </button>
             )}
           </div>
         </div>
 
-        <div className="card-table relative">
-          <table className="w-full min-w-[860px] text-left text-sm">
-            <thead className="bg-subtle/60 text-xs font-semibold uppercase text-ink-muted">
+        <div className="card-table">
+          <table className="min-w-[860px]">
+            <thead>
               <tr>
-                <th className={TH}>วันเวลา</th>
-                <th className={TH}>ผู้ดำเนินการ</th>
-                <th className={TH}>การกระทำ</th>
-                <th className={TH}>ข้อมูล</th>
-                <th className={TH}>รายละเอียด</th>
-                <th className={`${TH} w-12`}>
+                <th>วันเวลา</th>
+                <th>ผู้ดำเนินการ</th>
+                <th>การกระทำ</th>
+                <th>ข้อมูล</th>
+                <th>รายละเอียด</th>
+                <th className="w-12">
                   <span className="sr-only">ดูเพิ่ม</span>
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody>
               <TableStates
                 colSpan={6}
                 loading={loading}
@@ -175,46 +169,40 @@ export default function AuditLogViewer() {
                   const actorName = row.actor?.username ?? row.details?.actorUsername ?? '—'
                   return (
                     <Fragment key={row.id}>
-                      <tr className="hover:bg-subtle/50">
-                        <td className={`${TD} whitespace-nowrap text-ink`}>
-                          {formatDateTime(row.createdAt)}
-                        </td>
-                        <td data-label="ผู้ดำเนินการ" className={TD}>
+                      <tr>
+                        <td className="whitespace-nowrap">{formatDateTime(row.createdAt)}</td>
+                        <td data-label="ผู้ดำเนินการ">
                           <div>
-                            <p className="font-semibold text-ink-muted">{actorName}</p>
+                            <p className="font-semibold text-ink">{actorName}</p>
                             {row.actor ? (
-                              <p className="text-xs text-ink-subtle">{row.actor.fullName}</p>
+                              <p className="text-[13.5px] text-ink-subtle">{row.actor.fullName}</p>
                             ) : (
-                              <p className="text-xs text-ink-subtle">
+                              <p className="text-[13.5px] text-ink-subtle">
                                 {actorName === 'seed' ? 'ระบบ (seed)' : 'บัญชีถูกลบแล้ว'}
                               </p>
                             )}
                           </div>
                         </td>
-                        <td data-label="การกระทำ" className={TD}>
-                          <span
-                            className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${act.className}`}
-                          >
-                            {act.label}
-                          </span>
+                        <td data-label="การกระทำ">
+                          <StatusText tone={act.tone}>{act.label}</StatusText>
                         </td>
-                        <td data-label="ข้อมูล" className={`${TD} text-ink`}>
+                        <td data-label="ข้อมูล">
                           {ENTITY_LABELS[
                             /** @type {keyof typeof ENTITY_LABELS} */ (row.entityType)
                           ] ?? row.entityType}
                         </td>
-                        <td data-label="รายละเอียด" className={`${TD} max-w-xs text-ink`}>
+                        <td data-label="รายละเอียด" className="max-w-sm">
                           <span className="line-clamp-2">
                             {summaryOf(row.entityType, row.details)}
                           </span>
                         </td>
-                        <td className={`${TD} text-right`}>
+                        <td className="hub-end">
                           <button
                             type="button"
                             onClick={() => setOpen(isOpen ? null : row.id)}
                             aria-expanded={isOpen}
                             aria-controls={`audit-${row.id}`}
-                            className="inline-flex size-9 items-center justify-center rounded-[10px] text-ink-muted transition-colors hover:bg-subtle"
+                            className="icon-act"
                             aria-label={isOpen ? 'ซ่อนรายละเอียด' : 'ดูรายละเอียด'}
                             title={isOpen ? 'ซ่อนรายละเอียด' : 'ดูรายละเอียด'}
                           >
@@ -225,14 +213,14 @@ export default function AuditLogViewer() {
                         </td>
                       </tr>
                       {isOpen && (
-                        <tr id={`audit-${row.id}`} className="bg-subtle/40">
-                          <td colSpan={6} className="px-6 py-4">
-                            <dl className="grid gap-x-6 gap-y-2 text-xs sm:grid-cols-[10rem_1fr]">
+                        <tr id={`audit-${row.id}`} className="hub-detail">
+                          <td colSpan={6}>
+                            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[10rem_1fr]">
                               {detailLines(row.details).map((line) => (
                                 <Fragment key={line.key}>
                                   <dt className="text-ink-subtle">{line.label}</dt>
                                   <dd
-                                    className={`break-all ${line.changed ? 'font-semibold text-info' : 'text-ink'}`}
+                                    className={`break-all ${line.changed ? 'font-semibold text-accent-strong' : 'text-ink'}`}
                                   >
                                     {line.text}
                                   </dd>
@@ -240,7 +228,7 @@ export default function AuditLogViewer() {
                               ))}
                               <dt className="text-ink-subtle">รหัสอ้างอิง</dt>
                               <dd className="font-mono text-ink-subtle">
-                                {row.entityType}#{row.entityId} · log#{row.id}
+                                {row.entityType}#{row.entityId} log#{row.id}
                               </dd>
                             </dl>
                           </td>

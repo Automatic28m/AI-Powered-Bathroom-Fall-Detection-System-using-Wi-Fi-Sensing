@@ -51,7 +51,7 @@ How the system is built. **What** it must do is in `PRD.md`. **Who** does each p
 | Web app | **Next.js** (App Router, Node runtime, self-hosted), **JavaScript** (no TypeScript) | UI + API route handlers. JSDoc + zod instead of types (see `CONVENTIONS.md`). |
 | ORM / migrations | **Prisma** | The single source of truth for the database schema. Python reads and writes the same tables. |
 | Auth | **Better Auth** (email/username + password, sign-up off) | Only admins create accounts (WA-1, WA-3) |
-| UI | Tailwind CSS + components adapted from the Sedap template (MIT), Recharts | See `DesignSystem.md` |
+| UI | Tailwind CSS + components adapted from the Sedap template (MIT), charts drawn with CSS and SVG | See `DesignSystem.md` |
 | Real-time | PostgreSQL `LISTEN/NOTIFY` → Next.js **Server-Sent Events** | |
 | Email | **SMTP** (Gmail app password to start) via Python `smtplib` | 500 emails/day is plenty. Can move to Resend later. |
 | Deployment | **Docker Compose** with **rootless Docker** on **Ubuntu Server 26.04** | See §9 |

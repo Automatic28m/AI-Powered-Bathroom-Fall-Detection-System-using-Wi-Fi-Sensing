@@ -2,6 +2,8 @@
 
 Low-fidelity wireframes adapted to the **Sedap** layout structure (`DesignSystem.md`) and aligned with the project scope in `บทที่ 1 พร้อมลายเซ็น.pdf` (§1.3.6) and `PRD.md`.
 
+> These are the first drafts. They show what each page contains, not how it looks now: the current layout ("Night Hub") is described in `DesignSystem.md` §4.
+
 ---
 
 ## 1. Login Page — `/login` (WU-1)

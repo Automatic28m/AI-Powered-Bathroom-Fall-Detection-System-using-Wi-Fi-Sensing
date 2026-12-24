@@ -138,7 +138,7 @@ export default function AccountFormModal({ role, onClose, onCreated }) {
           ))}
         </div>
 
-        <p className="text-xs text-ink-subtle">
+        <p className="text-[13.5px] text-ink-subtle">
           ชื่อผู้ใช้ใช้ได้เฉพาะ a-z, 0-9, _ และ . (3–30 ตัวอักษร) รหัสผ่านอย่างน้อย 8 ตัวอักษร
         </p>
 
@@ -146,7 +146,7 @@ export default function AccountFormModal({ role, onClose, onCreated }) {
           <button type="button" className="sedap-btn-outline" onClick={close} disabled={pending}>
             ยกเลิก
           </button>
-          <button type="submit" className="sedap-btn-primary h-11" disabled={pending}>
+          <button type="submit" className="sedap-btn-primary" disabled={pending}>
             {pending ? 'กำลังบันทึก…' : 'บันทึก'}
           </button>
         </div>

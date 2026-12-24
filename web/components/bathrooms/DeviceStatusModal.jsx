@@ -19,9 +19,9 @@ import { Dot, STATE_STYLES, useDeviceTick } from './DeviceStatus'
 /** @typedef {import('@/lib/bathrooms').BathroomItem} BathroomItem */
 /** @typedef {import('@/lib/mock-devices').DeviceState} DeviceState */
 
-const PANEL = 'rounded-[20px] border border-line bg-surface/70 p-[18px]'
+const PANEL = 'rounded-2xl border border-line p-4'
 const PANEL_TITLE =
-  'mb-2.5 flex items-center justify-between gap-2 text-[15px] font-bold text-ink-muted'
+  'mb-2.5 flex items-center justify-between gap-2 text-[15px] font-semibold text-ink'
 
 /** @param {number} ms */
 function ago(ms) {
@@ -54,10 +54,10 @@ export default function DeviceStatusModal({ bathroom, bathrooms, onSelect, onClo
   return (
     <Modal
       open={open}
-      title={bathroom?.name ?? ''}
+      title={bathroom ? `สถานะอุปกรณ์ ${bathroom.name}` : ''}
       onClose={onClose}
       maxWidth="max-w-[1320px]"
-      className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto sm:max-h-[calc(100dvh-2rem)] sm:!p-6"
+      className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto sm:max-h-[calc(100dvh-2rem)] "
     >
       {bathroom && (
         <DeviceStatusBody bathroom={bathroom} bathrooms={bathrooms} onSelect={onSelect} />
@@ -96,10 +96,10 @@ function DeviceStatusBody({ bathroom, bathrooms, onSelect }) {
             type="button"
             aria-pressed={b.id === bathroom.id}
             onClick={() => onSelect(b.id)}
-            className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold ${
+            className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border-2 px-4 text-sm font-medium ${
               b.id === bathroom.id
-                ? 'border-ink bg-ink text-page'
-                : 'border-line bg-surface/55 text-ink-muted hover:border-line-strong'
+                ? 'border-accent bg-accent/15 text-ink'
+                : 'border-transparent bg-subtle text-ink-muted hover:bg-line'
             }`}
           >
             <Dot className={STATE_STYLES[statusOf(getDevice(b.id), now).link].text} />
@@ -123,11 +123,11 @@ function DeviceStatusBody({ bathroom, bathrooms, onSelect }) {
             </h3>
             <div className="flex flex-wrap items-baseline gap-2">
               <b
-                className={`text-5xl leading-none tracking-tight tabular-nums xl:text-[64px] ${STATE_STYLES[status.link].text}`}
+                className={`!font-medium text-5xl leading-none tracking-tight tabular-nums ${STATE_STYLES[status.link].text}`}
               >
                 {flowing ? device.hz.toFixed(1) : '0'}
               </b>
-              <span className="text-xl font-bold text-ink-subtle">Hz</span>
+              <span className="text-xl font-semibold text-ink-subtle">Hz</span>
               <span className="ml-auto text-sm text-ink-subtle">เป้าหมาย {TARGET_HZ} Hz</span>
             </div>
             <dl className="mt-3.5 grid grid-cols-3 gap-2">
@@ -142,7 +142,7 @@ function DeviceStatusBody({ bathroom, bathrooms, onSelect }) {
 
           <div className="grid gap-3 sm:grid-cols-2">
             <DeviceCard
-              name="Tx · ตัวส่ง"
+              name="ตัวส่ง Tx"
               state={status.tx}
               note={{ bad: 'Rx ไม่ได้รับเฟรมจาก Tx', unknown: 'รอ Rx กลับมา' }[String(status.tx)]}
               rows={[
@@ -152,7 +152,7 @@ function DeviceStatusBody({ bathroom, bathrooms, onSelect }) {
               ]}
             />
             <DeviceCard
-              name="Rx · ตัวรับ"
+              name="ตัวรับ Rx"
               state={status.rx}
               note={status.rx === 'bad' ? 'ไม่มี heartbeat' : undefined}
               rows={[
@@ -180,10 +180,10 @@ function DeviceStatusBody({ bathroom, bathrooms, onSelect }) {
                   type="button"
                   aria-pressed={device.mode === mode}
                   onClick={() => setMode(bathroom.id, mode)}
-                  className={`h-11 rounded-[14px] border px-3.5 text-sm font-semibold ${
+                  className={`h-11 rounded-xl border-2 px-3.5 text-sm font-medium ${
                     device.mode === mode
-                      ? 'border-ink bg-ink text-page'
-                      : 'border-line bg-surface/70 text-ink-muted hover:border-line-strong'
+                      ? 'border-accent bg-accent/15 text-ink'
+                      : 'border-transparent bg-subtle text-ink-muted hover:bg-line'
                   }`}
                 >
                   {label}
@@ -212,9 +212,9 @@ function DeviceStatusBody({ bathroom, bathrooms, onSelect }) {
 /** @param {{ label: string, value: string }} props */
 function Stat({ label, value }) {
   return (
-    <div className="rounded-[14px] bg-subtle px-3 py-2.5">
+    <div className="rounded-xl bg-subtle px-3 py-2.5">
       <dt className="text-[13px] text-ink-subtle">{label}</dt>
-      <dd className="text-base font-bold tabular-nums text-ink">{value}</dd>
+      <dd className="text-base font-semibold tabular-nums text-ink">{value}</dd>
     </div>
   )
 }
@@ -230,16 +230,16 @@ function Stat({ label, value }) {
 function DeviceCard({ name, state, note, rows }) {
   const { label, text } = STATE_STYLES[state]
   return (
-    <section className="min-w-0 rounded-[18px] border border-line bg-surface/70 p-3.5">
-      <h3 className={`flex items-center gap-3 pl-1 font-bold ${text}`}>
+    <section className="min-w-0 rounded-2xl border border-line p-3.5">
+      <h3 className={`flex items-center gap-3 pl-1 font-semibold ${text}`}>
         <span className="relative size-3.5 shrink-0 rounded-full bg-current" aria-hidden="true">
           <span className="absolute -inset-[5px] rounded-full bg-current opacity-20" />
         </span>
         {name}
       </h3>
-      <p className={`mb-1.5 mt-2 text-sm font-bold ${text}`}>
+      <p className={`mb-1.5 mt-2 text-sm font-semibold ${text}`}>
         {label}
-        {note && ` · ${note}`}
+        {note && ` ${note}`}
       </p>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-0.5 text-[13px]">
         {rows.map(([key, value, mono]) => (

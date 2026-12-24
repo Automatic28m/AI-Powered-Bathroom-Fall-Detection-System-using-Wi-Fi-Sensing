@@ -1,7 +1,7 @@
 'use client'
 
 // Segmented control for the chart period (7 / 14 / 30 days) or any other short choice
-// (pass format for the button text). The white pill slides to the chosen button.
+// (pass format for the button text). The violet pill slides to the chosen button.
 
 /**
  * @param {{
@@ -25,12 +25,12 @@ export default function PeriodSwitch({
     <div
       role="radiogroup"
       aria-label={label}
-      className="relative inline-grid rounded-full bg-subtle p-1"
+      className="relative inline-grid rounded-xl bg-subtle p-1"
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
       <span
         aria-hidden="true"
-        className="absolute inset-y-1 left-1 rounded-full bg-surface shadow-card transition-transform duration-300 ease-[cubic-bezier(.2,.8,.2,1)]"
+        className="absolute inset-y-1 left-1 rounded-[9px] [background:var(--violet)] transition-transform duration-300 ease-[cubic-bezier(.2,.8,.2,1)]"
         style={{
           width: `calc((100% - 0.5rem) / ${options.length})`,
           transform: `translateX(${index * 100}%)`,
@@ -43,8 +43,8 @@ export default function PeriodSwitch({
           role="radio"
           aria-checked={d === value}
           onClick={() => onChange(d)}
-          className={`relative z-10 whitespace-nowrap px-3.5 py-1.5 text-sm font-semibold transition-colors sm:px-4 ${
-            d === value ? 'text-ink' : 'text-ink-subtle hover:text-ink'
+          className={`relative z-10 whitespace-nowrap px-3 py-1.5 text-sm font-medium transition-colors ${
+            d === value ? 'text-white' : 'text-ink-subtle hover:text-ink'
           }`}
         >
           {format(d)}

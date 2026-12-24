@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import Modal from '@/components/Modal'
 import { FormError } from '@/components/Notice'
+import StatusText from '@/components/StatusText'
 import CalibrationBadge from '@/components/bathrooms/CalibrationBadge'
 import { apiRequest } from '@/lib/client-api'
 import { formatDate } from '@/lib/format'
@@ -38,7 +39,7 @@ export default function HouseDetailModal({ houseId, onClose }) {
       <FormError message={error} />
       {!house && !error && <p className="text-sm text-ink-subtle">กำลังโหลด…</p>}
       {house && (
-        <div className="space-y-6 text-sm">
+        <div className="space-y-5">
           <dl className="grid gap-4 sm:grid-cols-[8rem_1fr]">
             <dt className="text-ink-subtle">ที่อยู่</dt>
             <dd className="whitespace-pre-line text-ink">{house.address}</dd>
@@ -47,19 +48,19 @@ export default function HouseDetailModal({ houseId, onClose }) {
           </dl>
 
           <section>
-            <h3 className="mb-2 font-semibold text-ink-muted">ห้องน้ำ ({house.bathrooms.length})</h3>
+            <h3 className="mb-2 font-semibold text-ink">ห้องน้ำ ({house.bathrooms.length})</h3>
             {house.bathrooms.length === 0 ? (
               <p className="text-ink-subtle">ยังไม่มีห้องน้ำ เพิ่มได้ที่หน้า &quot;ข้อมูลห้องน้ำ&quot;</p>
             ) : (
-              <ul className="divide-y divide-line rounded-xl border border-line">
+              <ul className="divide-y divide-line border-t border-line">
                 {house.bathrooms.map((/** @type {any} */ b) => (
                   <li
                     key={b.id}
-                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5"
                   >
                     <div>
-                      <p className="font-medium text-ink-muted">{b.name}</p>
-                      <p className="font-mono text-xs text-ink-subtle">{b.rxMac}</p>
+                      <p className="font-medium text-ink">{b.name}</p>
+                      <p className="font-mono text-[13px] text-ink-subtle">{b.rxMac}</p>
                     </div>
                     <CalibrationBadge calibration={b.calibration} />
                   </li>
@@ -69,29 +70,25 @@ export default function HouseDetailModal({ houseId, onClose }) {
           </section>
 
           <section>
-            <h3 className="mb-2 font-semibold text-ink-muted">ผู้ใช้งาน ({house.users.length})</h3>
+            <h3 className="mb-2 font-semibold text-ink">ผู้ใช้งาน ({house.users.length})</h3>
             {house.users.length === 0 ? (
               <p className="text-ink-subtle">
                 ยังไม่มีผู้ใช้งานผูกกับบ้านนี้ ผูกได้ที่หน้า &quot;ผู้ติดตามห้องน้ำ&quot;
               </p>
             ) : (
-              <ul className="divide-y divide-line rounded-xl border border-line">
+              <ul className="divide-y divide-line border-t border-line">
                 {house.users.map((/** @type {any} */ u) => (
                   <li
                     key={u.id}
-                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5"
                   >
                     <div>
-                      <p className="font-medium text-ink-muted">{u.fullName}</p>
-                      <p className="text-xs text-ink-subtle">
-                        {u.username} · {u.phone}
+                      <p className="font-medium text-ink">{u.fullName}</p>
+                      <p className="text-[13px] text-ink-subtle">
+                        {u.username} {u.phone}
                       </p>
                     </div>
-                    {!u.isActive && (
-                      <span className="rounded-full bg-line-strong/40 px-3 py-1 text-xs font-semibold text-secondary">
-                        ปิดใช้งาน
-                      </span>
-                    )}
+                    {!u.isActive && <StatusText tone="off">ปิดใช้งาน</StatusText>}
                   </li>
                 ))}
               </ul>

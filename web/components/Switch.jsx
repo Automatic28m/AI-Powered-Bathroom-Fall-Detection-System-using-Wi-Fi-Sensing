@@ -16,11 +16,11 @@ export default function Switch({ on, label, onClick, disabled = false }) {
     >
       <span
         className={`inline-flex h-7 w-12 items-center rounded-full transition-colors ${
-          on ? 'bg-accent' : 'bg-line-strong'
+          on ? '[background:var(--violet)]' : 'bg-line-strong'
         }`}
       >
         <span
-          className={`size-5 rounded-full bg-surface shadow transition-transform ${
+          className={`size-5 rounded-full bg-white shadow transition-transform ${
             on ? 'translate-x-6' : 'translate-x-1'
           }`}
         />

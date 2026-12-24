@@ -13,14 +13,14 @@
 export default function Field({ id, label, error, hint, className = '', children }) {
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-1.5 block text-xs font-medium text-ink-muted">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-ink">
         {label}
       </label>
       {children}
       {error ? (
-        <p className="mt-1 text-xs text-danger-strong">{error}</p>
+        <p className="mt-1 text-sm text-danger-strong">{error}</p>
       ) : (
-        hint && <p className="mt-1 text-xs text-ink-subtle">{hint}</p>
+        hint && <p className="mt-1 text-[13.5px] text-ink-subtle">{hint}</p>
       )}
     </div>
   )

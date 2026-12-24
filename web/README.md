@@ -57,7 +57,7 @@ relative `heatmap_path`, the `result` JSON, `alerts_enabled` and `NOTIFY baselin
 ## Stack
 
 Next.js 15.5 (App Router, JavaScript + JSDoc) · Better Auth 1.7 · Prisma 6.19 + PostgreSQL 16 · zod 4 ·
-Tailwind CSS (light/dark theme, [`DesignSystem.md`](../docs/DesignSystem.md)) · Recharts · SSE over PostgreSQL `LISTEN/NOTIFY` (`pg`)
+Tailwind CSS (light/dark theme, [`DesignSystem.md`](../docs/DesignSystem.md)) · SSE over PostgreSQL `LISTEN/NOTIFY` (`pg`)
 
 | Folder        | What                                                                                                  |
 | ------------- | ----------------------------------------------------------------------------------------------------- |

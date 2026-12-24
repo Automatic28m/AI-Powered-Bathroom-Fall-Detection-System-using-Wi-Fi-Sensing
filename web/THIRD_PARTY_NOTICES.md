@@ -38,12 +38,12 @@ SOFTWARE.
 
 ## Fonts
 
-**Wix Madefor Display** (Wix.com) and **IBM Plex Sans Thai** (IBM) are used under the SIL Open Font License 1.1 (https://openfontlicense.org). `next/font/google` downloads them at build time and serves them from this app.
+**Figtree** (Erik Kennedy) and **IBM Plex Sans Thai** (IBM) are used under the SIL Open Font License 1.1 (https://openfontlicense.org). `next/font/google` downloads them at build time and serves them from this app.
 
 ## Look and feel
 
-The login page takes its pastel, pill-button style from public landing-page examples, and the signed-in app its glass-card layout from a public dashboard example. Only the general style was followed: no code, images or other assets were copied. The logo, mascot and bathroom pictures were drawn for this project.
+The layout (a framed console with a sidebar, a large picture and cards beside it) follows public dashboard examples. Only the general style was followed: no code, images or other assets were copied. The logo and the bathroom pictures were made for this project.
 
 ## npm packages
 
-Packages installed through npm (Next.js, React, Prisma, Better Auth, Tailwind CSS, Recharts, three.js, Lucide icons and others) keep their own licenses. Each one is listed in `package.json`, and its license file is in `node_modules/<package>/`.
+Packages installed through npm (Next.js, React, Prisma, Better Auth, Tailwind CSS, three.js, Lucide icons and others) keep their own licenses. Each one is listed in `package.json`, and its license file is in `node_modules/<package>/`.

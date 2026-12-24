@@ -2,6 +2,7 @@
 //   from          first Bangkok day of the period, "YYYY-MM-DD"
 //   series        falls per Bangkok day for the last 30 days, whatever `days` is: the chart
 //                 shows the end of it, so its period changes without a new request
+//   earlier       the same for the 30 days before those, to compare a period with the last one
 //   matrix        falls in the last `days` days, today included, by Bangkok weekday ×
 //                 6-hour slot: 7 rows (Monday first) of 4 counts (00–06, … 18–24)
 //   totals        falls today (every house) and in the period, houses, bathrooms
@@ -29,10 +30,11 @@ export const GET = withApi(async (request) => {
   })
 
   const { today, start: firstStart, dayList } = bangkokPeriod(days)
+  const shown = Math.max(...MATRIX_DAYS)
 
-  const [series, matrix, todayCount, houses, bathrooms, months, lastFalls, periodFalls] =
+  const [twoPeriods, matrix, todayCount, houses, bathrooms, months, lastFalls, periodFalls] =
     await Promise.all([
-      fallsPerDay(Math.max(...MATRIX_DAYS), { houseId, bathroomId }),
+      fallsPerDay(shown * 2, { houseId, bathroomId }),
       fallMatrix({ since: firstStart, houseId, bathroomId }),
       db.fallEvent.count({
         where: { AND: [COUNTED_FALLS, { detectedAt: { gte: startOfBangkokDay(today) } }] },
@@ -79,7 +81,8 @@ export const GET = withApi(async (request) => {
   return NextResponse.json({
     days,
     from: dayList[0],
-    series,
+    series: twoPeriods.slice(-shown),
+    earlier: twoPeriods.slice(0, shown),
     matrix,
     totals: {
       today: todayCount,

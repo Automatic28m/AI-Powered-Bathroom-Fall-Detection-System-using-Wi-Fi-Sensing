@@ -158,11 +158,11 @@ function ResetForm({ account, onClose }) {
             {copied ? 'คัดลอกแล้ว' : 'คัดลอก'}
           </button>
         </div>
-        <p className="text-xs text-ink-subtle">
+        <p className="text-[13.5px] text-ink-subtle">
           แนะนำให้ผู้ใช้เปลี่ยนรหัสเองอีกครั้งที่หน้า &ldquo;บัญชีของฉัน&rdquo;
         </p>
         <div className="flex justify-end">
-          <button type="button" className="sedap-btn-primary h-11" onClick={onClose}>
+          <button type="button" className="sedap-btn-primary" onClick={onClose}>
             เสร็จสิ้น
           </button>
         </div>
@@ -208,7 +208,7 @@ function Buttons({ onClose, pending, label }) {
       <button type="button" className="sedap-btn-outline" onClick={onClose} disabled={pending}>
         ยกเลิก
       </button>
-      <button type="submit" className="sedap-btn-primary h-11" disabled={pending}>
+      <button type="submit" className="sedap-btn-primary" disabled={pending}>
         {pending ? 'กำลังบันทึก…' : label}
       </button>
     </div>

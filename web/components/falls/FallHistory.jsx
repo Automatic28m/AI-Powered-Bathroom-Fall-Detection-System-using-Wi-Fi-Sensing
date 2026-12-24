@@ -7,18 +7,17 @@
 // The same filters go to the CSV file and the printable report.
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Clock, Download, Printer, RotateCcw, X } from 'lucide-react'
+import { Download, Printer, RotateCcw, X } from 'lucide-react'
 import { useBathroomOptions } from '@/components/bathrooms/useBathroomOptions'
 import { useFallAlerts, useOnFall } from '@/components/falls/FallAlertsProvider'
 import FallTable from '@/components/falls/FallTable'
 import { useHouseOptions } from '@/components/houses/useHouseOptions'
+import PageHeader from '@/components/PageHeader'
 import Pagination from '@/components/Pagination'
 import { cellLabel } from '@/lib/fall-matrix'
 import { useList } from '@/lib/use-list'
 
 const PAGE_SIZE = 20
-// On a phone each date gets its own line
-const DATE_LABEL = 'flex basis-full items-center gap-2 text-sm text-ink-subtle sm:flex-1 sm:basis-0'
 
 /**
  * Filters from the URL; anything missing is ''. A cell needs both weekday and slot.
@@ -76,37 +75,59 @@ export default function FallHistory({ initial = {} }) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">ประวัติการล้ม</h1>
-          <p className="mt-1 text-sm text-ink-subtle">
-            เหตุการณ์การล้มทั้งหมดทุกบ้าน พร้อมวันเวลา ห้องน้ำ และภาพ DAPD Heatmap
-          </p>
-        </div>
+    <div className="hub-sheet">
+      <PageHeader
+        title="ประวัติการล้ม"
+        subtitle="เหตุการณ์ทุกบ้าน พร้อมวันเวลา ห้องน้ำ และภาพ DAPD Heatmap"
+        note={
+          cell
+            ? undefined
+            : filtered
+              ? `พบ ${badRange ? 0 : data.total} เหตุการณ์`
+              : loading && !data.total
+                ? 'กำลังโหลด…'
+                : `${data.total} เหตุการณ์ในระบบ`
+        }
+      >
+        {cell && (
+          <span className="hub-filter mr-auto">
+            เฉพาะ{cellLabel(cell)} ไม่รวมแจ้งเตือนผิด
+            <button
+              type="button"
+              onClick={() => {
+                setCell(null)
+                setPage(1)
+              }}
+              title="เอาตัวกรองวันและช่วงเวลาออก"
+              aria-label="เอาตัวกรองวันและช่วงเวลาออก"
+            >
+              <X className="size-3.5" />
+            </button>
+          </span>
+        )}
         {!badRange && (
-          <div className="flex flex-wrap gap-3">
+          <>
             <a
               href={`/api/fall-events/export?${query}`}
               download
-              className="sedap-btn-outline h-11"
+              className="sedap-btn-outline"
               title="ดาวน์โหลดรายการตามตัวกรองนี้"
             >
               <Download className="size-4" /> CSV
             </a>
             <Link
               href={`/admin/falls/report?${query}`}
-              className="sedap-btn-outline h-11"
+              className="sedap-btn-outline"
               title="รายงานตามตัวกรองนี้"
             >
               <Printer className="size-4" /> รายงาน / PDF
             </Link>
-          </div>
+          </>
         )}
-      </div>
+      </PageHeader>
 
-      <div className="sedap-card p-0">
-        <div className="grid gap-3 border-b border-line p-4 sm:grid-cols-2 sm:p-6 xl:grid-cols-[12rem_12rem_1fr]">
+      <div className="sedap-card">
+        <div className="hub-filters">
           <select
             value={houseId}
             onChange={(e) => {
@@ -127,7 +148,7 @@ export default function FallHistory({ initial = {} }) {
           <select
             value={bathroomId}
             onChange={onFilter(setBathroomId)}
-            className="sedap-input disabled:bg-subtle"
+            className="sedap-input"
             aria-label="กรองตามห้องน้ำ"
             disabled={!houseId}
             title={houseId ? undefined : 'เลือกบ้านก่อน'}
@@ -139,65 +160,37 @@ export default function FallHistory({ initial = {} }) {
               </option>
             ))}
           </select>
-          <div className="flex flex-wrap items-center gap-2 sm:col-span-2 xl:col-span-1">
-            <label className={DATE_LABEL}>
-              <span className="w-11 shrink-0 sm:w-auto">ตั้งแต่</span>
+          <div className="contents">
+            <label className="hub-date">
+              <span>ตั้งแต่</span>
               <input
                 type="date"
                 value={from}
                 onChange={onFilter(setFrom)}
                 max={to || undefined}
-                className="sedap-input min-w-0 flex-1"
+                className="sedap-input"
                 aria-label="ตั้งแต่วันที่"
               />
             </label>
-            <label className={DATE_LABEL}>
-              <span className="w-11 shrink-0 sm:w-auto">ถึง</span>
+            <label className="hub-date">
+              <span>ถึง</span>
               <input
                 type="date"
                 value={to}
                 onChange={onFilter(setTo)}
                 min={from || undefined}
-                className="sedap-input min-w-0 flex-1"
+                className="sedap-input"
                 aria-label="ถึงวันที่"
               />
             </label>
             {filtered && (
-              <button
-                type="button"
-                onClick={reset}
-                className="sedap-btn-outline h-12"
-                title="ล้างตัวกรอง"
-              >
+              <button type="button" onClick={reset} className="sedap-btn-outline">
                 <RotateCcw className="size-4" />
-                <span className="xl:sr-only">ล้างตัวกรอง</span>
+                ล้างตัวกรอง
               </button>
             )}
           </div>
         </div>
-
-        {cell && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 text-sm sm:px-6">
-            <span className="inline-flex items-center gap-2 rounded-full bg-danger/10 py-1 pl-3 pr-1 font-medium text-danger-strong">
-              <Clock className="size-4" />
-              <span>
-                เฉพาะ{cellLabel(cell)} <span className="font-normal">(ไม่รวมแจ้งเตือนผิด)</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setCell(null)
-                  setPage(1)
-                }}
-                className="grid size-6 place-items-center rounded-full hover:bg-danger/15"
-                title="เอาตัวกรองวันและช่วงเวลาออก"
-                aria-label="เอาตัวกรองวันและช่วงเวลาออก"
-              >
-                <X className="size-3.5" />
-              </button>
-            </span>
-          </div>
-        )}
 
         <FallTable
           items={badRange ? [] : data.items}

@@ -3,11 +3,14 @@
 // /admin/watchers: link users to a house (WA-13), choose watched bathrooms (WA-14),
 // change or remove a pairing (WA-15)
 import { useState } from 'react'
-import { BellOff, BellRing, Link2, Pencil, Search, Trash2 } from 'lucide-react'
+import { BellOff, BellRing, Link2, Pencil, Trash2 } from 'lucide-react'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import Notice, { useNotice } from '@/components/Notice'
+import PageHeader from '@/components/PageHeader'
 import Pagination from '@/components/Pagination'
-import TableStates, { TD, TH } from '@/components/TableStates'
+import SearchInput from '@/components/SearchInput'
+import StatusText from '@/components/StatusText'
+import TableStates from '@/components/TableStates'
 import { useHouseOptions } from '@/components/houses/useHouseOptions'
 import { apiRequest } from '@/lib/client-api'
 import { useDebouncedSearch, useList } from '@/lib/use-list'
@@ -69,16 +72,18 @@ export default function WatchersManager() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">
-            กำหนดห้องที่ผู้ใช้งานติดตาม
-          </h1>
-          <p className="mt-1 text-sm text-ink-subtle">
-            ผูกผู้ใช้งานกับบ้าน และเลือกห้องน้ำที่ผู้ใช้งานจะได้รับการแจ้งเตือน
-          </p>
-        </div>
+    <div className="hub-sheet">
+      <PageHeader
+        title="ผู้ติดตามห้องน้ำ"
+        subtitle="ผูกผู้ใช้งานกับบ้าน และเลือกห้องน้ำที่ติดตาม"
+        note={
+          loading && !data.total
+            ? 'กำลังโหลด…'
+            : search || houseId
+              ? `พบ ${data.total} คน`
+              : `${data.total} ผู้ใช้งานในระบบ`
+        }
+      >
         <button
           type="button"
           className="sedap-btn-primary"
@@ -86,30 +91,25 @@ export default function WatchersManager() {
         >
           <Link2 className="size-4" /> จับคู่ผู้ใช้งานกับห้องน้ำ
         </button>
-      </div>
+      </PageHeader>
 
       <Notice notice={notice} onClose={closeNotice} />
 
-      <div className="sedap-card p-0">
-        <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center sm:p-6">
-          <div className="relative flex-1">
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="ค้นหาชื่อผู้ใช้ / ชื่อ-นามสกุล..."
-              className="sedap-input pr-11"
-              aria-label="ค้นหาผู้ใช้งาน"
-            />
-            <Search className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-ink-subtle" />
-          </div>
+      <div className="sedap-card">
+        <div className="hub-filters">
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="ค้นหาชื่อผู้ใช้ / ชื่อ-นามสกุล..."
+            label="ค้นหาผู้ใช้งาน"
+          />
           <select
             value={houseId}
             onChange={(e) => {
               setHouseId(e.target.value)
               setPage(1)
             }}
-            className="sedap-input sm:w-56"
+            className="sedap-input"
             aria-label="กรองตามบ้าน"
           >
             <option value="">ทุกบ้าน</option>
@@ -121,17 +121,17 @@ export default function WatchersManager() {
           </select>
         </div>
 
-        <div className="card-table relative">
-          <table className="w-full min-w-[820px] text-left text-sm">
-            <thead className="bg-subtle/60 text-xs font-semibold uppercase text-ink-muted">
+        <div className="card-table">
+          <table className="min-w-[820px]">
+            <thead>
               <tr>
-                <th className={TH}>ผู้ใช้งาน</th>
-                <th className={TH}>บ้าน</th>
-                <th className={TH}>ห้องน้ำที่ติดตาม</th>
-                <th className={`${TH} text-right`}>จัดการ</th>
+                <th>ผู้ใช้งาน</th>
+                <th>บ้าน</th>
+                <th>ห้องน้ำที่ติดตาม</th>
+                <th>จัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody>
               <TableStates
                 colSpan={4}
                 loading={loading}
@@ -141,19 +141,20 @@ export default function WatchersManager() {
               />
               {data.items.map((/** @type {WatcherItem} */ a) => (
                 <tr key={a.id}>
-                  <td className={`${TD} align-top`}>
-                    <p className="font-semibold text-ink-muted">{a.username}</p>
-                    <p className="text-xs text-ink-subtle">{a.fullName}</p>
-                    {!a.isActive && (
-                      <span className="mt-1 inline-block rounded-full bg-line-strong/40 px-2 py-0.5 text-xs font-semibold text-secondary">
-                        ปิดใช้งาน
+                  <td>
+                    <span className="flex items-center gap-3 leading-snug">
+                      <span className="hub-initial">{a.username.slice(0, 1).toUpperCase()}</span>
+                      <span className="min-w-0">
+                        <b className="block font-semibold text-ink">{a.username}</b>
+                        <span className="block text-[13.5px] text-ink-subtle">{a.fullName}</span>
+                        {!a.isActive && <StatusText tone="off">ปิดใช้งาน</StatusText>}
                       </span>
-                    )}
+                    </span>
                   </td>
-                  <td data-label="บ้าน" className={`${TD} align-top text-ink`}>
+                  <td data-label="บ้าน">
                     {a.house?.name ?? <span className="text-ink-subtle">ยังไม่ผูกบ้าน</span>}
                   </td>
-                  <td className={`${TD} align-top`}>
+                  <td>
                     {a.watches.length === 0 ? (
                       <span className="text-ink-subtle">ยังไม่ได้ติดตามห้องน้ำ</span>
                     ) : (
@@ -161,12 +162,12 @@ export default function WatchersManager() {
                         {a.watches.map((w) => (
                           <li
                             key={w.bathroom.id}
-                            className="flex items-center gap-3 rounded-xl bg-subtle/60 py-0.5 pl-3 pr-1"
+                            className="flex items-center gap-3 rounded-xl bg-subtle py-0.5 pl-3 pr-0.5"
                           >
                             <span className="min-w-0 flex-1 text-ink">{w.bathroom.name}</span>
                             <span
-                              className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold ${
-                                w.alertsEnabled ? 'text-primary-strong' : 'text-secondary'
+                              className={`inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] ${
+                                w.alertsEnabled ? 'text-primary-strong' : 'text-ink-subtle'
                               }`}
                             >
                               {w.alertsEnabled ? (
@@ -182,7 +183,7 @@ export default function WatchersManager() {
                                 setRemoveError('')
                                 setRemoving({ account: a, bathroom: w.bathroom })
                               }}
-                              className="inline-flex size-10 shrink-0 items-center justify-center rounded-[10px] text-danger transition-colors hover:bg-danger/15"
+                              className="inline-flex size-10 shrink-0 items-center justify-center rounded-[10px] text-danger-strong transition-colors hover:bg-danger/15"
                               aria-label={`เลิกจับคู่ ${a.username} กับ ${w.bathroom.name}`}
                               title="ลบการจับคู่"
                             >
@@ -193,11 +194,11 @@ export default function WatchersManager() {
                       </ul>
                     )}
                   </td>
-                  <td className={`${TD} text-right align-top`}>
+                  <td>
                     <button
                       type="button"
                       onClick={() => setForm({ account: a })}
-                      className="inline-flex h-10 items-center gap-1.5 rounded-[10px] px-3 text-xs font-semibold text-primary-strong transition-colors hover:bg-primary/15"
+                      className="sedap-btn-outline h-10 px-3"
                       aria-label={`แก้ไขการจับคู่ของ ${a.username}`}
                     >
                       <Pencil className="size-4" /> แก้ไข

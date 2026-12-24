@@ -1,6 +1,6 @@
 'use client'
 
-// Sedap-style modal: dimmed backdrop + white card. Closes on Escape or backdrop click.
+// Modal: dimmed backdrop + solid card. Closes on Escape or backdrop click.
 import { useEffect } from 'react'
 import { X } from 'lucide-react'
 import Portal from '@/components/Portal'
@@ -37,7 +37,7 @@ export default function Modal({
     <Portal>
       <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto p-3 sm:items-center sm:p-4">
         <div
-          className="fixed inset-0 animate-fade-in bg-[#16142a]/35 backdrop-blur-sm"
+          className="fixed inset-0 animate-fade-in bg-[#030612]/65 backdrop-blur-sm"
           onClick={onClose}
           aria-hidden="true"
         />
@@ -45,14 +45,14 @@ export default function Modal({
           role="dialog"
           aria-modal="true"
           aria-label={title}
-          className={`sedap-card relative w-full ${maxWidth} animate-pop-in !bg-surface p-5 shadow-pop sm:p-8 ${className}`}
+          className={`sedap-card w-full ${maxWidth} animate-pop-in !rounded-[22px] !border-line-strong/60 !p-5 !shadow-pop sm:!p-6 ${className}`}
         >
-          <div className="mb-5 flex items-start justify-between gap-4">
-            <h2 className="text-xl font-semibold text-ink">{title}</h2>
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <h2 className="text-[19px] font-semibold leading-snug text-ink">{title}</h2>
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full p-1.5 text-ink-subtle transition-transform hover:rotate-90 hover:bg-subtle hover:text-ink-muted"
+              className="icon-act !size-11 [&>svg]:transition-transform hover:[&>svg]:rotate-90"
               aria-label="ปิด"
             >
               <X className="size-5" />

@@ -1,53 +1,87 @@
 'use client'
 
-// /admin dashboard (WA-16, Wireframes.md §2), Crestly "Today" layout: greeting tile with
-// the mascot, stat tiles, then one "fall statistics" card that switches between falls per
-// day and the day × time matrix (one 7/14/30-day period and house/bathroom filter for both);
-// a matrix cell opens /admin/falls for that weekday and slot. Calibration status, bathroom
-// status cards and the latest falls of every house. Reloads by itself on each new fall (SSE).
+// /admin dashboard (WA-16, Wireframes.md §2), "Night Hub" layout. Left: the picture of the
+// chosen bathroom and the table of bathrooms (choosing a row changes the picture). Right:
+// the calibration dial, falls, Wi-Fi signal and Tx/Rx of that bathroom (the device cards are
+// mock data) and shortcuts. Below: falls per day and the day × time matrix, each with its
+// own 7/14/30-day period and one house/bathroom filter for both (a matrix cell opens
+// /admin/falls for that weekday and slot), the latest falls of every house and calibration
+// status. A new fall (SSE) reloads everything and shows its bathroom.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   AlertTriangle,
-  ArrowRight,
-  ChartColumn,
-  FlaskConical,
+  Bath,
+  Building2,
+  Clock,
+  FileUp,
   History,
-  Home,
-  PieChart as PieChartIcon,
-  ShowerHead,
+  Link2,
+  ShieldCheck,
+  Target,
   Wifi,
+  Zap,
 } from 'lucide-react'
 import { useFallAlerts, useOnFall } from '@/components/falls/FallAlertsProvider'
 import { useBathroomOptions } from '@/components/bathrooms/useBathroomOptions'
-import BathroomStatusGrid from '@/components/falls/BathroomStatusGrid'
-import { CalibrationDonut, FallMatrix, FallsPerDayChart } from '@/components/falls/FallCharts'
+import BathroomFormModal from '@/components/bathrooms/BathroomFormModal'
+import { DevicesCard, LiveHz, SignalCard } from '@/components/bathrooms/DeviceCards'
+import { useDeviceTick } from '@/components/bathrooms/DeviceStatus'
+import DeviceStatusModal from '@/components/bathrooms/DeviceStatusModal'
+import {
+  CalibrationDonut,
+  FallMatrix,
+  FallsPerDayChart,
+  trendText,
+} from '@/components/falls/FallCharts'
 import SimulateFallModal from '@/components/falls/SimulateFallModal'
 import FallTable from '@/components/falls/FallTable'
-import GreetingTile from '@/components/GreetingTile'
 import { useHouseOptions } from '@/components/houses/useHouseOptions'
+import Card from '@/components/hub/Card'
+import Dial from '@/components/hub/Dial'
+import FallsSpark from '@/components/hub/FallsSpark'
+import HubHero, { HeroChip } from '@/components/hub/HubHero'
+import RoomTable from '@/components/hub/RoomTable'
+import SideCard, { SideTile } from '@/components/hub/SideCard'
 import Notice, { useNotice } from '@/components/Notice'
 import Pagination from '@/components/Pagination'
 import PeriodSwitch from '@/components/PeriodSwitch'
-import StatTile from '@/components/StatTile'
 import { apiRequest } from '@/lib/client-api'
+import { formatAgo } from '@/lib/fall-display'
+import { daysBetween, newestFallFirst, toneOf, TONES } from '@/lib/fall-tone'
+import { formatDate } from '@/lib/format'
+import { getDevice, statusOf } from '@/lib/mock-devices'
 import { MATRIX_DAYS } from '@/lib/validators/fall-event'
 import { useList } from '@/lib/use-list'
+import { useNow } from '@/lib/use-now'
 
-const LATEST_PAGE_SIZE = 10
-const VIEWS = /** @type {const} */ (['daily', 'matrix'])
-const VIEW_LABELS = { daily: 'รายวัน', matrix: 'วัน × ช่วงเวลา' }
+const LATEST_PAGE_SIZE = 8
+// Bathrooms in the dashboard table; the rest are on /admin/bathrooms
+const ROOMS_SHOWN = 8
+
+/** @typedef {import('@/lib/bathrooms').BathroomItem} BathroomItem */
+
+/**
+ * @typedef {object} BathroomStatus
+ * @property {number} id
+ * @property {string} name
+ * @property {{ id: number, name: string }} house
+ * @property {import('@/lib/bathrooms').Calibration} calibration
+ * @property {string | null} lastFallAt
+ * @property {number} fallsInPeriod
+ */
 
 /**
  * @typedef {object} FallStats
  * @property {number} days
  * @property {string} from first Bangkok day of the period
  * @property {{ day: string, count: number }[]} series falls per day, last 30 days, oldest first
+ * @property {{ day: string, count: number }[]} earlier the 30 days before those
  * @property {number[][]} matrix 7 weekdays (Monday first) × 4 six-hour slots
  * @property {{ today: number, period: number, houses: number, bathrooms: number }} totals
  * @property {{ ok: number, due: number, never: number }} calibration
- * @property {import('@/components/falls/BathroomStatusGrid').BathroomStatus[]} bathrooms
+ * @property {BathroomStatus[]} bathrooms
  */
 
 /** @param {{ userName: string, canSimulate?: boolean }} props */
@@ -55,13 +89,23 @@ export default function FallDashboard({ userName, canSimulate = false }) {
   const router = useRouter()
   const [simulating, setSimulating] = useState(false)
   const [notice, flash, closeNotice] = useNotice()
-  // One period for the charts and the bathroom cards. 7 days is the scope's example
-  // (WA-16: "e.g. the last 7 days").
-  const [days, setDays] = useState(/** @type {number} */ (7))
-  const [view, setView] = useState(/** @type {(typeof VIEWS)[number]} */ ('daily'))
+  // The matrix and the table of bathrooms count this many days (the API does the counting) …
+  const [days, setDays] = useState(/** @type {number} */ (30))
+  // … and the falls-per-day charts show this many: they already have all the days
+  const [trendDays, setTrendDays] = useState(/** @type {number} */ (30))
   const [houseId, setHouseId] = useState('')
   const [bathroomId, setBathroomId] = useState('')
   const { houses } = useHouseOptions()
+  // The bathrooms again with Rx MAC and baseline: the form and the 3D window need them
+  const details = useList('/api/bathrooms', { page: 1, pageSize: 100 }, 'โหลดรายการห้องน้ำไม่สำเร็จ')
+  /** @type {BathroomItem[]} */
+  const detailItems = details.data.items
+  const [tableHouse, setTableHouse] = useState('')
+  const [selectedId, setSelectedId] = useState(/** @type {number | null} */ (null))
+  /** @type {[{ mode: 'create' } | { mode: 'edit', bathroom: BathroomItem } | null, Function]} */
+  const [form, setForm] = useState(null)
+  const [deviceId, setDeviceId] = useState(/** @type {number | null} */ (null))
+  const now = useNow() ?? new Date()
   const bathrooms = useBathroomOptions(houseId)
   const [page, setPage] = useState(1)
   const { stats, statsError, reloadStats } = useFallStats(days, houseId, bathroomId)
@@ -78,10 +122,31 @@ export default function FallDashboard({ userName, canSimulate = false }) {
     latest.reload()
   })
 
+  // A new fall brings its bathroom into the picture
+  const newestAlert = alerts[0]
+  useEffect(() => {
+    if (newestAlert) setSelectedId(newestAlert.bathroom.id)
+  }, [newestAlert])
+
+  const rooms = useMemo(
+    () =>
+      newestFallFirst(stats?.bathrooms ?? []).filter(
+        (b) => !tableHouse || b.house.id === Number(tableHouse)
+      ),
+    [stats, tableHouse]
+  )
+  const room = rooms.find((b) => b.id === selectedId) ?? rooms[0] ?? null
+  const roomDetail = detailItems.find((b) => b.id === room?.id) ?? null
+
+  /** @param {1 | -1} step */
+  function stepRoom(step) {
+    const i = rooms.findIndex((b) => b.id === room?.id)
+    setSelectedId(rooms[(i + step + rooms.length) % rooms.length].id)
+  }
+
   const today = stats?.totals.today
-  const series = stats?.series.slice(-days)
+  const series = stats && [...stats.earlier, ...stats.series]
   const due = stats ? stats.calibration.due + stats.calibration.never : 0
-  const firstName = userName.split(' ')[0]
 
   /** @param {import('@/lib/fall-matrix').MatrixCell} cell */
   function openCell(cell) {
@@ -98,133 +163,100 @@ export default function FallDashboard({ userName, canSimulate = false }) {
   const status = !stats
     ? 'กำลังโหลดสถานะระบบ…'
     : today
-      ? `วันนี้พบการล้ม ${today} ครั้ง กรุณาตรวจสอบผู้สูงอายุ`
-      : `เฝ้าระวัง ${stats.totals.bathrooms} ห้องน้ำใน ${stats.totals.houses} บ้าน · วันนี้ยังไม่พบการล้ม${
-          due ? ` · ${due} ห้องควรปรับเทียบใหม่หรือยังไม่ได้ปรับเทียบ` : ''
-        }`
+      ? `พบการล้มวันนี้ ${today} ครั้ง`
+      : 'วันนี้ยังไม่พบการล้ม'
+
+  const tone = room ? toneOf(room, now) : 'calm'
+  const lastFall = (/** @type {BathroomStatus} */ b) =>
+    b.lastFallAt ? formatAgo(b.lastFallAt, now) : 'ยังไม่เคย'
+  const chartScope =
+    bathrooms.find((b) => String(b.id) === bathroomId)?.name ??
+    houses.find((h) => String(h.id) === houseId)?.name
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">ภาพรวมระบบ</h1>
-          <p className="mt-1 text-sm text-ink-subtle">
-            ยินดีต้อนรับกลับมา, {userName} · ติดตามเหตุการณ์การล้มแบบเรียลไทม์ทุกบ้าน
-          </p>
-        </div>
-        {canSimulate && (
-          <button
-            type="button"
-            onClick={() => setSimulating(true)}
-            className="sedap-btn-outline h-11"
-          >
-            <FlaskConical className="size-4" /> จำลองการล้ม
-          </button>
-        )}
-      </div>
+    <>
+      <Notice notice={notice} onClose={closeNotice} />
       {canSimulate && (
-        <>
-          <Notice notice={notice} onClose={closeNotice} />
-          <SimulateFallModal
-            open={simulating}
-            onClose={() => setSimulating(false)}
-            onDone={(message) => {
-              flash(message)
-              reloadStats()
-              latest.reload()
-            }}
-          />
-        </>
+        <SimulateFallModal
+          open={simulating}
+          onClose={() => setSimulating(false)}
+          onDone={(message) => {
+            flash(message)
+            reloadStats()
+            latest.reload()
+          }}
+        />
       )}
+      <BathroomFormModal
+        state={form}
+        houses={houses}
+        onClose={() => setForm(null)}
+        onSaved={(_, message) => {
+          setForm(null)
+          flash(message)
+          reloadStats()
+          details.reload()
+        }}
+        onError={(message) => flash(message, 'error')}
+      />
+      <DeviceStatusModal
+        bathroom={detailItems.find((b) => b.id === deviceId) ?? null}
+        bathrooms={detailItems}
+        onSelect={setDeviceId}
+        onClose={() => setDeviceId(null)}
+      />
 
-      {statsError && (
-        <p role="alert" className="rounded-2xl bg-danger/15 px-4 py-3 text-sm text-danger-strong">
-          {statsError}
-        </p>
-      )}
-
-      <div className="stagger space-y-5">
-        {/* Greeting + stat tiles */}
-        <div className="grid gap-5 xl:grid-cols-12">
-          <GreetingTile
-            className="xl:col-span-7"
-            name={firstName}
-            alert={Boolean(today)}
-            status={status}
+      <div className="hub-dash">
+        <div className="hub-left">
+          <DashboardHero
+            name={userName}
+            note="ภาพรวมการเฝ้าระวังทุกบ้านวันนี้"
+            status={statsError || status}
+            statusNote={stats ? (due ? `${due} ห้องต้องปรับเทียบ` : 'ทุกห้องปรับเทียบแล้ว') : undefined}
+            tone={!stats ? 'wait' : today ? 'bad' : 'ok'}
+            room={room}
+            alert={tone === 'recent'}
+            onStep={rooms.length > 1 ? stepRoom : undefined}
+            chips={
+              room && (
+                <>
+                  <HeroChip
+                    icon={tone === 'calm' ? ShieldCheck : AlertTriangle}
+                    tone={TONES[tone].status}
+                  >
+                    {TONES[tone].label}
+                  </HeroChip>
+                  <HeroChip icon={Building2}>{room.house.name}</HeroChip>
+                  <HeroChip icon={Wifi}>
+                    <LiveHz bathroomId={room.id} />
+                  </HeroChip>
+                  <HeroChip icon={Clock}>ล้มล่าสุด {lastFall(room)}</HeroChip>
+                </>
+              )
+            }
           />
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:col-span-5">
-            <StatTile
-              label="เหตุการณ์ล้มวันนี้"
-              value={today}
-              unit="ครั้ง"
-              icon={AlertTriangle}
-              tone="bg-danger/10 text-danger-strong"
-              hot
-            />
-            <StatTile
-              label="บ้านทั้งหมด"
-              value={stats?.totals.houses}
-              unit="หลัง"
-              icon={Home}
-              tone="bg-primary/15 text-primary-strong"
-            />
-            <StatTile
-              label="ห้องน้ำทั้งหมด"
-              value={stats?.totals.bathrooms}
-              unit="ห้อง"
-              icon={ShowerHead}
-              tone="bg-accent/15 text-accent-strong"
-            />
-            <StatTile
-              label="ควรปรับเทียบใหม่"
-              value={stats?.calibration.due}
-              unit="ห้อง"
-              icon={Wifi}
-              tone="bg-warning/20 text-warning-strong"
-            />
-          </div>
-        </div>
 
-        {/* One card for both fall charts: one period, one house/bathroom filter. Falls per
-            day is the default view: it is the chart the project scope asks for (WA-16). */}
-        <div className="grid gap-5 xl:grid-cols-12">
-          <section className="sedap-card xl:col-span-8">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="flex items-center gap-2 font-brand text-base font-bold text-ink">
-                  <ChartColumn className="size-[18px] text-ink-subtle" />
-                  สถิติการล้ม
-                </h2>
-                <p className="mt-0.5 text-sm text-ink-subtle">
-                  ย้อนหลัง {days} วัน รวม{' '}
-                  <span className="font-semibold text-ink">{stats?.totals.period ?? '—'}</span> ครั้ง
-                </p>
-              </div>
-              <PeriodSwitch
-                value={days}
-                options={MATRIX_DAYS}
-                onChange={setDays}
-                label="ช่วงเวลาของสถิติการล้ม"
-              />
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center gap-2 border-b border-line pb-4">
-              <PeriodSwitch
-                value={view}
-                options={VIEWS}
-                onChange={setView}
-                label="รูปแบบการแสดงผล"
-                format={(v) => VIEW_LABELS[v]}
-              />
-              <div className="flex flex-wrap gap-2 sm:ml-auto">
+          <RoomTable
+            title="ห้องน้ำทั้งหมด"
+            count={
+              stats
+                ? tableHouse
+                  ? `${rooms.length} ห้อง`
+                  : `${rooms.length} ห้อง ใน ${stats.totals.houses} บ้าน`
+                : undefined
+            }
+            tools={
+              <div className="flex flex-wrap items-center gap-2">
+                {rooms.length > ROOMS_SHOWN && (
+                  <Link href="/admin/bathrooms" className="sedap-btn-outline h-10">
+                    ดูทั้งหมด
+                  </Link>
+                )}
                 <select
-                  value={houseId}
-                  onChange={(e) => {
-                    setHouseId(e.target.value)
-                    setBathroomId('')
-                  }}
-                  className="sedap-input h-10 w-auto py-0 text-sm"
-                  aria-label="กรองสถิติตามบ้าน"
+                  value={tableHouse}
+                  onChange={(e) => setTableHouse(e.target.value)}
+                  className="sedap-input h-10 w-auto"
+                  aria-label="กรองห้องน้ำตามบ้าน"
                 >
                   <option value="">ทุกบ้าน</option>
                   {houses.map((h) => (
@@ -233,81 +265,293 @@ export default function FallDashboard({ userName, canSimulate = false }) {
                     </option>
                   ))}
                 </select>
-                {houseId && (
-                  <select
-                    value={bathroomId}
-                    onChange={(e) => setBathroomId(e.target.value)}
-                    className="sedap-input h-10 w-auto py-0 text-sm"
-                    aria-label="กรองสถิติตามห้องน้ำ"
-                  >
-                    <option value="">ทุกห้องน้ำ</option>
-                    {bathrooms.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
               </div>
-            </div>
-
-            <div className="mt-4">
-              {!stats || !series ? (
-                <div className="h-[24rem] animate-pulse rounded-2xl bg-subtle" />
-              ) : view === 'daily' ? (
-                <FallsPerDayChart series={series} />
+            }
+            headers={['สัญญาณ (จำลอง)', 'ล้มล่าสุด', `ใน ${days} วัน`]}
+            actionHeader="อุปกรณ์"
+            rows={
+              stats
+                ? rooms.slice(0, ROOMS_SHOWN).map((b) => ({
+                    id: b.id,
+                    name: b.name,
+                    sub: b.house.name,
+                    tone: toneOf(b, now),
+                    cells: [
+                      <LiveHz key="hz" bathroomId={b.id} />,
+                      lastFall(b),
+                      `${b.fallsInPeriod} ครั้ง`,
+                    ],
+                    action: (
+                      <button
+                        type="button"
+                        onClick={() => setDeviceId(b.id)}
+                        disabled={!detailItems.some((d) => d.id === b.id)}
+                        className="sedap-btn-outline h-9 px-3"
+                        aria-label={`ดูสถานะอุปกรณ์ ${b.name}`}
+                      >
+                        ดูสถานะ
+                      </button>
+                    ),
+                  }))
+                : undefined
+            }
+            empty={
+              tableHouse ? (
+                'บ้านนี้ยังไม่มีห้องน้ำ'
               ) : (
-                <FallMatrix matrix={stats.matrix} onSelect={openCell} />
-              )}
-            </div>
-          </section>
-          <section className="sedap-card flex flex-col xl:col-span-4">
-            <h2 className="mb-5 flex items-center gap-2 font-brand text-base font-bold text-ink">
-              <PieChartIcon className="size-[18px] text-ink-subtle" />
-              สถานะการปรับเทียบ
-            </h2>
-            <div className="flex flex-1 items-center justify-center">
-              {stats ? (
-                <CalibrationDonut calibration={stats.calibration} />
-              ) : (
-                <div className="mx-auto size-44 animate-pulse rounded-full bg-subtle" />
-              )}
-            </div>
-          </section>
+                <>
+                  ยังไม่มีห้องน้ำในระบบ{' '}
+                  <Link
+                    href="/admin/bathrooms"
+                    className="font-semibold text-primary-strong hover:underline"
+                  >
+                    เพิ่มห้องน้ำ
+                  </Link>
+                </>
+              )
+            }
+            selectedId={room?.id ?? null}
+            onSelect={setSelectedId}
+          />
         </div>
 
-        <BathroomStatusGrid bathrooms={stats?.bathrooms} days={days} />
-
-        {/* Latest falls */}
-        <section className="sedap-card p-0">
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-6 sm:pt-5">
-            <h2 className="flex items-center gap-2 font-brand text-base font-bold text-ink">
-              <History className="size-[18px] text-ink-subtle" />
-              เหตุการณ์การล้มล่าสุด (ทุกบ้าน)
-            </h2>
-            <Link href="/admin/falls" className="sedap-btn-outline group h-10">
-              ดูประวัติทั้งหมด
-              <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-            </Link>
-          </div>
-          <FallTable
-            items={latest.data.items}
-            loading={latest.loading}
-            error={latest.error}
-            emptyText="ยังไม่มีเหตุการณ์การล้ม"
-            newIds={newIds}
+        <aside className="hub-right stagger" aria-label="รายละเอียดห้องน้ำที่เลือก">
+          <CalibrationCard
+            room={room}
+            detail={roomDetail}
+            now={now}
+            loading={!stats}
+            onBaseline={() => roomDetail && setForm({ mode: 'edit', bathroom: roomDetail })}
           />
-          <Pagination
-            page={page}
-            pageSize={LATEST_PAGE_SIZE}
-            total={latest.data.total}
-            unit="เหตุการณ์"
-            disabled={latest.loading}
-            onPage={setPage}
+          <FallsSpark
+            title={`การล้ม${chartScope ? ` ${chartScope}` : 'ทุกบ้าน'}`}
+            series={series || undefined}
+            days={trendDays}
+            onDays={setTrendDays}
           />
-        </section>
+          {room && <SignalCard bathroomId={room.id} />}
+          {room && (
+            <DevicesCard
+              bathroomId={room.id}
+              onOpen={roomDetail ? () => setDeviceId(room.id) : undefined}
+            />
+          )}
+          <SideCard title="ทางลัด">
+            <div className="grid grid-cols-3 gap-2">
+              {canSimulate ? (
+                <SideTile icon={Zap} title="จำลองการล้ม" onClick={() => setSimulating(true)} on />
+              ) : (
+                <SideTile icon={History} title="ประวัติการล้ม" href="/admin/falls" on />
+              )}
+              <SideTile
+                icon={Bath}
+                title="เพิ่มห้องน้ำ"
+                onClick={() => setForm({ mode: 'create' })}
+                disabled={houses.length === 0}
+                hint={houses.length === 0 ? 'ต้องเพิ่มบ้านก่อน' : undefined}
+              />
+              <SideTile
+                icon={Link2}
+                title={
+                  <>
+                    จับคู่
+                    <br />
+                    ผู้ใช้
+                  </>
+                }
+                href="/admin/watchers"
+              />
+            </div>
+          </SideCard>
+        </aside>
       </div>
-    </div>
+
+      <div className="hub-more">
+        {statsError && (
+          <p role="alert" className="rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger-strong">
+            {statsError}
+          </p>
+        )}
+        <div className="hub-more-head">
+          <h2>สถิติการล้ม</h2>
+          <div className="flex flex-wrap gap-2">
+            <select
+              value={houseId}
+              onChange={(e) => {
+                setHouseId(e.target.value)
+                setBathroomId('')
+              }}
+              className="sedap-input w-auto"
+              aria-label="กรองสถิติตามบ้าน"
+            >
+              <option value="">ทุกบ้าน</option>
+              {houses.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name}
+                </option>
+              ))}
+            </select>
+            {houseId && (
+              <select
+                value={bathroomId}
+                onChange={(e) => setBathroomId(e.target.value)}
+                className="sedap-input w-auto"
+                aria-label="กรองสถิติตามห้องน้ำ"
+              >
+                <option value="">ทุกห้องน้ำ</option>
+                {bathrooms.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        </div>
+
+        <div className="hub-pair">
+          {/* The chart the project scope asks for (WA-16) */}
+          <Card
+            title="จำนวนการล้มรายวัน"
+            sub={series ? trendText(series, trendDays) : 'กำลังโหลด…'}
+            tools={
+              <PeriodSwitch
+                value={trendDays}
+                options={MATRIX_DAYS}
+                onChange={setTrendDays}
+                label="ช่วงเวลาของกราฟรายวัน"
+              />
+            }
+          >
+            {series ? (
+              <FallsPerDayChart series={series.slice(-trendDays)} />
+            ) : (
+              <div className="h-64 animate-pulse rounded-xl bg-subtle" />
+            )}
+          </Card>
+          <Card
+            title="การล้มตามวันและช่วงเวลา"
+            sub={`รวม ${stats?.totals.period ?? '–'} ครั้ง กดช่องเพื่อดูเหตุการณ์ในช่วงนั้น`}
+            tools={
+              <PeriodSwitch
+                value={days}
+                options={MATRIX_DAYS}
+                onChange={setDays}
+                label="ช่วงเวลาของตารางวันและเวลา"
+              />
+            }
+          >
+            {stats ? (
+              <FallMatrix matrix={stats.matrix} onSelect={openCell} />
+            ) : (
+              <div className="h-64 animate-pulse rounded-xl bg-subtle" />
+            )}
+          </Card>
+        </div>
+
+        <div className="hub-pair hub-pair-side">
+          <Card
+            title="เหตุการณ์การล้มล่าสุด"
+            tools={
+              <Link href="/admin/falls" className="sedap-btn-outline h-10">
+                ดูประวัติทั้งหมด
+              </Link>
+            }
+          >
+            <FallTable
+              items={latest.data.items}
+              loading={latest.loading}
+              error={latest.error}
+              emptyText="ยังไม่มีเหตุการณ์การล้ม"
+              newIds={newIds}
+            />
+            <Pagination
+              page={page}
+              pageSize={LATEST_PAGE_SIZE}
+              total={latest.data.total}
+              unit="เหตุการณ์"
+              disabled={latest.loading}
+              onPage={setPage}
+            />
+          </Card>
+          <Card
+            title="สถานะการปรับเทียบ"
+            tools={
+              <Link href="/admin/bathrooms" className="sedap-btn-outline h-10">
+                จัดการ
+              </Link>
+            }
+          >
+            {stats ? (
+              <CalibrationDonut calibration={stats.calibration} />
+            ) : (
+              <div className="mx-auto size-40 animate-pulse rounded-full bg-subtle" />
+            )}
+          </Card>
+        </div>
+      </div>
+    </>
+  )
+}
+
+/**
+ * HubHero with the signal line in the colour of the (mock) Tx/Rx link. Its own component,
+ * so the check every second does not draw the whole dashboard again.
+ * @param {Omit<React.ComponentProps<typeof HubHero>, 'beam'>} props
+ */
+function DashboardHero(props) {
+  useDeviceTick(1000)
+  const link = props.room ? statusOf(getDevice(props.room.id)).link : 'unknown'
+  return <HubHero {...props} beam={link === 'unknown' ? null : link} />
+}
+
+/**
+ * Days until the chosen bathroom needs a new baseline (WA-11), and the button to upload one
+ * @param {{
+ *   room: BathroomStatus | null,
+ *   detail: BathroomItem | null,
+ *   now: Date,
+ *   loading: boolean,
+ *   onBaseline: () => void,
+ * }} props
+ */
+function CalibrationCard({ room, detail, now, loading, onBaseline }) {
+  const calibration = room?.calibration
+  const dueAt = calibration?.dueAt ?? null
+  const last = detail?.lastCalibratedAt ?? null
+  const late = calibration?.status === 'due'
+  const left = dueAt ? daysBetween(now, new Date(dueAt)) : null
+  const whole = dueAt && last ? Math.max(1, daysBetween(last, new Date(dueAt))) : null
+  return (
+    <SideCard title="รอบปรับเทียบ" note={room?.name}>
+      <Dial
+        value={loading ? undefined : left === null ? null : Math.abs(left)}
+        unit="วัน"
+        note={
+          loading
+            ? 'กำลังโหลด…'
+            : !room
+              ? 'ยังไม่มีห้องน้ำ'
+              : left === null
+                ? 'ยังไม่ได้ปรับเทียบ'
+                : late
+                  ? 'เกินกำหนดแล้ว'
+                  : 'ก่อนปรับเทียบใหม่'
+        }
+        part={left === null ? 0 : late ? 1 : whole ? left / whole : 0}
+        late={late}
+      />
+      <div className="grid grid-cols-2 gap-2">
+        <SideTile icon={Target} title={last ? formatDate(last) : 'ยังไม่มี'} note="ปรับเทียบล่าสุด" />
+        <SideTile
+          icon={FileUp}
+          title="Baseline"
+          note={detail?.currentBaseline ? 'อัปโหลดใหม่' : 'อัปโหลดไฟล์'}
+          onClick={onBaseline}
+          disabled={!detail}
+        />
+      </div>
+    </SideCard>
   )
 }
 

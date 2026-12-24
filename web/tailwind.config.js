@@ -12,9 +12,9 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        // Wix Madefor Display has no Thai letters, so Thai text falls through to IBM Plex Sans Thai
-        sans: ['var(--font-wix)', 'var(--font-plex-thai)', 'system-ui', 'sans-serif'],
-        brand: ['var(--font-wix)', 'var(--font-plex-thai)', 'sans-serif'],
+        // Figtree has no Thai letters, so Thai text falls through to IBM Plex Sans Thai
+        sans: ['var(--font-figtree)', 'var(--font-plex-thai)', 'system-ui', 'sans-serif'],
+        brand: ['var(--font-figtree)', 'var(--font-plex-thai)', 'sans-serif'],
       },
       colors: {
         page: v('page'),
@@ -45,11 +45,11 @@ module.exports = {
         },
       },
       borderRadius: {
-        card: '22px',
+        card: '16px',
       },
       boxShadow: {
-        card: '0 1px 0 0 rgb(255 255 255 / 0.5) inset, 0 12px 32px -14px rgb(30 28 70 / 0.22)',
-        pop: '0 24px 60px -20px rgb(30 28 70 / 0.35)',
+        card: '0 1px 2px rgb(20 26 70 / 0.05), 0 10px 26px -16px rgb(20 26 70 / 0.28)',
+        pop: '0 24px 60px -20px rgb(6 8 30 / 0.55)',
       },
       keyframes: {
         'toast-in': {

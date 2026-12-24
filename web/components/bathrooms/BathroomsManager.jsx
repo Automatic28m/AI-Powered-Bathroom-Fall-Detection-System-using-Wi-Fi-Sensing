@@ -3,12 +3,14 @@
 // /admin/bathrooms: list + calibration status (WA-10, WA-11), add (WA-9), edit + baseline (WA-12),
 // Tx/Rx device status with a 3D view (mock data for now, lib/mock-devices.js)
 import { useState } from 'react'
-import { Box, Pencil, Plus, Search } from 'lucide-react'
+import { Box, Pencil, Plus } from 'lucide-react'
 import Notice, { useNotice } from '@/components/Notice'
+import PageHeader from '@/components/PageHeader'
 import Pagination from '@/components/Pagination'
-import TableStates, { TD, TH } from '@/components/TableStates'
+import SearchInput from '@/components/SearchInput'
+import TableStates from '@/components/TableStates'
 import { useHouseOptions } from '@/components/houses/useHouseOptions'
-import { formatDate, formatDateTime } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { useDebouncedSearch, useList } from '@/lib/use-list'
 import BathroomFormModal from './BathroomFormModal'
 import CalibrationBadge from './CalibrationBadge'
@@ -38,15 +40,18 @@ export default function BathroomsManager() {
   const months = /** @type {any} */ (data).recalibrationMonths ?? 6
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">จัดการข้อมูลห้องน้ำ</h1>
-          <p className="mt-1 text-sm text-ink-subtle">
-            เพิ่มห้องน้ำ แก้ไข Rx MAC อัปโหลด baseline (ควรปรับเทียบใหม่ทุก {months} เดือน) และดูสถานะอุปกรณ์
-            Tx/Rx แบบเรียลไทม์
-          </p>
-        </div>
+    <div className="hub-sheet">
+      <PageHeader
+        title="ข้อมูลห้องน้ำ"
+        subtitle={`ตัวรับสัญญาณ ไฟล์ baseline และสถานะการปรับเทียบ (ควรปรับเทียบใหม่ทุก ${months} เดือน)`}
+        note={
+          loading && !data.total
+            ? 'กำลังโหลด…'
+            : search || houseId
+              ? `พบ ${data.total} ห้อง`
+              : `${data.total} ห้องในระบบ`
+        }
+      >
         <button
           type="button"
           className="sedap-btn-primary"
@@ -56,31 +61,26 @@ export default function BathroomsManager() {
         >
           <Plus className="size-4" /> เพิ่มห้องน้ำ
         </button>
-      </div>
+      </PageHeader>
 
       <Notice notice={notice} onClose={closeNotice} />
       {housesError && <Notice inline notice={{ message: housesError, tone: 'error' }} />}
 
-      <div className="sedap-card p-0">
-        <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:flex-wrap sm:items-center sm:p-6">
-          <div className="relative flex-1">
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="ค้นหาชื่อห้อง / Rx MAC / ชื่อบ้าน..."
-              className="sedap-input pr-11"
-              aria-label="ค้นหาห้องน้ำ"
-            />
-            <Search className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-ink-subtle" />
-          </div>
+      <div className="sedap-card">
+        <div className="hub-filters">
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="ค้นหาชื่อห้อง / Rx MAC / ชื่อบ้าน..."
+            label="ค้นหาห้องน้ำ"
+          />
           <select
             value={houseId}
             onChange={(e) => {
               setHouseId(e.target.value)
               setPage(1)
             }}
-            className="sedap-input sm:w-56"
+            className="sedap-input"
             aria-label="กรองตามบ้าน"
           >
             <option value="">ทุกบ้าน</option>
@@ -91,7 +91,7 @@ export default function BathroomsManager() {
             ))}
           </select>
           {items.length > 0 && (
-            <div className="sm:basis-full">
+            <div className="basis-full">
               <DeviceSummary
                 bathroomIds={items.map((b) => b.id)}
                 partial={data.total > items.length}
@@ -100,66 +100,63 @@ export default function BathroomsManager() {
           )}
         </div>
 
-        <div className="card-table relative">
-          <table className="w-full min-w-[1080px] text-left text-sm">
-            <thead className="bg-subtle/60 text-xs font-semibold uppercase text-ink-muted">
+        <div className="card-table">
+          <table className="min-w-[960px]">
+            <thead>
               <tr>
-                <th className={TH}>ชื่อห้อง</th>
-                <th className={TH}>บ้าน</th>
-                <th className={TH}>Rx MAC</th>
-                <th className={TH}>สถานะอุปกรณ์</th>
-                <th className={TH}>ปรับเทียบล่าสุด</th>
-                <th className={TH}>การปรับเทียบ</th>
-                <th className={`${TH} text-center`}>ผู้ติดตาม</th>
-                <th className={TH}>วันที่เพิ่ม</th>
-                <th className={`${TH} text-right`}>จัดการ</th>
+                <th>ห้องน้ำ</th>
+                <th>Rx MAC</th>
+                <th>สถานะอุปกรณ์</th>
+                <th>ปรับเทียบล่าสุด</th>
+                <th>การปรับเทียบ</th>
+                <th>ผู้ติดตาม</th>
+                <th>วันที่เพิ่ม</th>
+                <th>จัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody>
               <TableStates
-                colSpan={9}
+                colSpan={8}
                 loading={loading}
                 error={error}
                 empty={items.length === 0}
                 emptyText={search || houseId ? 'ไม่พบห้องน้ำที่ตรงกับเงื่อนไข' : 'ยังไม่มีห้องน้ำในระบบ'}
               />
               {items.map((b) => (
-                <tr key={b.id} className="hover:bg-subtle/50">
-                  <td className={`${TD} font-semibold text-ink-muted`}>
+                <tr key={b.id}>
+                  <td className="whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => setDeviceId(b.id)}
-                      className="text-left hover:text-primary-strong hover:underline"
+                      className="text-left font-semibold text-ink hover:text-accent-strong hover:underline"
                     >
                       {b.name}
                     </button>
+                    <span className="block text-sm text-ink-subtle">{b.house.name}</span>
                   </td>
-                  <td data-label="บ้าน" className={`${TD} text-ink`}>
-                    {b.house.name}
-                  </td>
-                  <td data-label="Rx MAC" className={`${TD} font-mono text-xs text-ink`}>
+                  <td data-label="Rx MAC" className="font-mono text-[13px]">
                     {b.rxMac}
                   </td>
-                  <td data-label="สถานะอุปกรณ์" className={TD}>
+                  <td data-label="สถานะอุปกรณ์">
                     <DeviceStatusCell bathroomId={b.id} />
                   </td>
-                  <td data-label="ปรับเทียบล่าสุด" className={`${TD} text-ink`}>
+                  <td data-label="ปรับเทียบล่าสุด">
                     {b.lastCalibratedAt ? formatDate(b.lastCalibratedAt) : '—'}
                   </td>
-                  <td data-label="การปรับเทียบ" className={TD}>
+                  <td data-label="การปรับเทียบ">
                     <CalibrationBadge calibration={b.calibration} showDue />
                   </td>
-                  <td data-label="ผู้ติดตาม" className={`${TD} text-center text-ink`}>
+                  <td data-label="ผู้ติดตาม" className="text-center text-ink">
                     {b.watcherCount}
                   </td>
-                  <td data-label="วันที่เพิ่ม" className={`${TD} text-ink-subtle`}>
-                    {formatDateTime(b.createdAt)}
+                  <td data-label="วันที่เพิ่ม" className="whitespace-nowrap">
+                    {formatDate(b.createdAt)}
                   </td>
-                  <td className={`${TD} whitespace-nowrap text-right`}>
+                  <td className="whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => setDeviceId(b.id)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 text-xs font-semibold text-accent transition-colors hover:bg-accent/15"
+                      className="sedap-btn-outline mr-1.5 h-9 px-3"
                       aria-label={`ดูสถานะอุปกรณ์แบบ 3D ของ ${b.name}`}
                     >
                       <Box className="size-4" /> ดู 3D
@@ -167,10 +164,10 @@ export default function BathroomsManager() {
                     <button
                       type="button"
                       onClick={() => setForm({ mode: 'edit', bathroom: b })}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 text-xs font-semibold text-primary-strong transition-colors hover:bg-primary/15"
+                      className="sedap-btn-outline mr-1.5 h-9 px-3"
                       aria-label={`แก้ไขหรืออัปโหลด baseline ของ ${b.name}`}
                     >
-                      <Pencil className="size-4" /> แก้ไข / Baseline
+                      <Pencil className="size-4" /> แก้ไข
                     </button>
                   </td>
                 </tr>
@@ -189,7 +186,7 @@ export default function BathroomsManager() {
         />
       </div>
 
-      <p className="px-1 text-xs text-ink-subtle">
+      <p className="text-sm text-ink-subtle">
         สถานะอุปกรณ์ Tx/Rx เป็นข้อมูลจำลอง ยังไม่ได้เชื่อมกับ gateway จริง กด “ดู 3D” หรือชื่อห้องเพื่อดูรายละเอียด
       </p>
 

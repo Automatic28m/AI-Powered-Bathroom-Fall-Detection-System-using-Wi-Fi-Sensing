@@ -1,11 +1,11 @@
 'use client'
 
-// One light/dark button. The sun turns into the moon (CSS in app/globals.css), and in
+// Light/dark slider: a violet knob on the moon or the sun (CSS in app/hub.css). In
 // browsers with the View Transitions API the new theme spreads out as a circle from the
-// button. With no saved choice the page follows the operating system (lib/theme.js).
+// button. With no saved choice the page is dark (lib/theme.js).
 import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Moon, Sun } from 'lucide-react'
+import { ChevronRight, Moon, Sun } from 'lucide-react'
 import { THEME_KEY } from '@/lib/theme'
 
 /** @param {{ className?: string }} props */
@@ -59,10 +59,15 @@ export default function ThemeToggle({ className = '' }) {
       onClick={toggle}
       aria-label={label}
       title={label}
-      className={`icon-btn text-ink-muted hover:text-ink ${className}`}
+      className={`hub-theme ${className}`}
     >
-      <Sun className="theme-icon theme-sun absolute size-5 text-warning-strong" />
-      <Moon className="theme-icon theme-moon absolute size-5 text-accent" />
+      <Moon className="hub-theme-moon size-5" />
+      <span className="hub-theme-way" aria-hidden="true">
+        {[0, 1, 2].map((i) => (
+          <ChevronRight key={i} className="size-3.5" />
+        ))}
+      </span>
+      <Sun className="hub-theme-sun size-5" />
     </button>
   )
 }

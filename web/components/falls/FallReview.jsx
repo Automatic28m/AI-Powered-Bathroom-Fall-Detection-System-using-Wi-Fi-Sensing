@@ -3,7 +3,6 @@
 // Inside the fall details: the family says whether the fall was real or a false alarm,
 // with an optional note (PUT /api/fall-events/:id/review). Admins see the answer only.
 import { useState } from 'react'
-import { CheckCircle2, XCircle } from 'lucide-react'
 import { useFallAlerts } from '@/components/falls/FallAlertsProvider'
 import ReviewBadge from '@/components/falls/ReviewBadge'
 import { FormError } from '@/components/Notice'
@@ -16,18 +15,8 @@ import { formatDateTime } from '@/lib/format'
  */
 
 const CHOICES = /** @type {const} */ ([
-  {
-    value: 'real',
-    label: 'ล้มจริง',
-    icon: CheckCircle2,
-    on: 'border-danger bg-danger/15 text-danger-strong',
-  },
-  {
-    value: 'false_alarm',
-    label: 'แจ้งเตือนผิด',
-    icon: XCircle,
-    on: 'border-ink bg-subtle text-ink',
-  },
+  { value: 'real', label: 'ล้มจริง' },
+  { value: 'false_alarm', label: 'แจ้งเตือนผิด' },
 ])
 
 /** @param {{ event: FallEventItem }} props */
@@ -36,25 +25,23 @@ export default function FallReview({ event }) {
   const [review, setReview] = useState(event.review ?? null)
 
   return (
-    <section className="rounded-xl border border-line p-4">
+    <section className="border-t border-line pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-ink">
+        <h3 className="font-semibold text-ink">
           {canReview ? 'เกิดการล้มจริงหรือไม่' : 'ผลตรวจสอบจากญาติ'}
         </h3>
         <ReviewBadge review={review} />
       </div>
       {review && (
-        <p className="mt-1 text-xs text-ink-subtle">
-          โดย {review.reviewedBy?.fullName ?? 'บัญชีที่ถูกลบแล้ว'} · {formatDateTime(review.updatedAt)}
+        <p className="mt-1 text-sm text-ink-subtle">
+          โดย {review.reviewedBy?.fullName ?? 'บัญชีที่ถูกลบแล้ว'} {formatDateTime(review.updatedAt)}
         </p>
       )}
       {canReview ? (
         <ReviewForm key={review?.verdict} event={event} review={review} onChange={setReview} />
       ) : (
         review?.note && (
-          <p className="mt-3 whitespace-pre-line break-words text-sm text-ink-muted">
-            {review.note}
-          </p>
+          <p className="mt-3 whitespace-pre-line break-words text-ink-muted">{review.note}</p>
         )
       )}
     </section>
@@ -101,31 +88,29 @@ function ReviewForm({ event, review, onChange }) {
         send('PUT')
       }}
     >
-      <div className="grid grid-cols-2 gap-2" role="group" aria-label="ผลตรวจสอบ">
-        {CHOICES.map(({ value, label, icon: Icon, on }) => (
+      <div className="hub-choices grid-cols-2" role="group" aria-label="ผลตรวจสอบ">
+        {CHOICES.map(({ value, label }) => (
           <button
             key={value}
             type="button"
             aria-pressed={verdict === value}
             onClick={() => setVerdict(value)}
-            className={`flex h-12 items-center justify-center gap-2 rounded-2xl border-2 text-sm font-semibold transition-colors ${
-              verdict === value ? on : 'border-line text-ink-muted hover:border-line-strong'
-            }`}
           >
-            <Icon className="size-4 shrink-0" />
             {label}
           </button>
         ))}
       </div>
-      <textarea
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        rows={2}
-        maxLength={500}
-        placeholder="หมายเหตุ เช่น ลื่นตอนลุกจากโถ (ไม่บังคับ)"
-        aria-label="หมายเหตุ"
-        className="sedap-input h-auto py-3"
-      />
+      <label className="block text-sm font-medium text-ink">
+        หมายเหตุ (ไม่บังคับ)
+        <textarea
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          rows={2}
+          maxLength={500}
+          placeholder="เช่น ลื่นตอนลุกจากโถ"
+          className="sedap-input mt-1.5 h-auto py-2.5 font-normal"
+        />
+      </label>
       <FormError message={error} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         {review ? (
@@ -142,7 +127,7 @@ function ReviewForm({ event, review, onChange }) {
         )}
         <button
           type="submit"
-          className="sedap-btn-primary h-11"
+          className="sedap-btn-primary"
           disabled={pending || !verdict || !changed}
         >
           {pending ? 'กำลังบันทึก…' : 'บันทึกผล'}

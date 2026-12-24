@@ -2,10 +2,12 @@
 
 // /admin/houses: list (WA-7), add (WA-6), edit (WA-8), details (WA-7)
 import { useState } from 'react'
-import { Eye, Pencil, Plus, Search } from 'lucide-react'
+import { Eye, Pencil, Plus } from 'lucide-react'
 import Notice, { useNotice } from '@/components/Notice'
+import PageHeader from '@/components/PageHeader'
 import Pagination from '@/components/Pagination'
-import TableStates, { TD, TH } from '@/components/TableStates'
+import SearchInput from '@/components/SearchInput'
+import TableStates from '@/components/TableStates'
 import { formatDate } from '@/lib/format'
 import { useDebouncedSearch, useList } from '@/lib/use-list'
 import HouseDetailModal from './HouseDetailModal'
@@ -29,51 +31,52 @@ export default function HousesManager() {
   const [detailId, setDetailId] = useState(/** @type {number | null} */ (null))
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">จัดการข้อมูลบ้าน</h1>
-          <p className="mt-1 text-sm text-ink-subtle">เพิ่มบ้าน ดูรายละเอียด และแก้ไขข้อมูลบ้าน</p>
-        </div>
+    <div className="hub-sheet">
+      <PageHeader
+        title="ข้อมูลบ้าน"
+        subtitle="เพิ่มบ้าน ดูรายละเอียด และแก้ไขข้อมูล"
+        note={
+          loading && !data.total
+            ? 'กำลังโหลด…'
+            : search
+              ? `พบ ${data.total} บ้าน`
+              : `${data.total} บ้านในระบบ`
+        }
+      >
         <button
           type="button"
           className="sedap-btn-primary"
           onClick={() => setForm({ mode: 'create' })}
         >
-          <Plus className="size-4" /> เพิ่มบ้านใหม่
+          <Plus className="size-4" /> เพิ่มบ้าน
         </button>
-      </div>
+      </PageHeader>
 
       <Notice notice={notice} onClose={closeNotice} />
 
-      <div className="sedap-card p-0">
-        <div className="border-b border-line p-4 sm:p-6">
-          <div className="relative">
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="ค้นหาชื่อบ้าน / ที่อยู่..."
-              className="sedap-input pr-11"
-              aria-label="ค้นหาบ้าน"
-            />
-            <Search className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-ink-subtle" />
-          </div>
+      <div className="sedap-card">
+        <div className="hub-filters">
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="ค้นหาชื่อบ้าน / ที่อยู่..."
+            label="ค้นหาบ้าน"
+          />
         </div>
 
-        <div className="card-table relative">
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="bg-subtle/60 text-xs font-semibold uppercase text-ink-muted">
+        <div className="card-table">
+          <table className="min-w-[760px]">
+            <thead>
               <tr>
-                <th className={TH}>ชื่อบ้าน</th>
-                <th className={TH}>ที่อยู่</th>
-                <th className={`${TH} text-center`}>ห้องน้ำ</th>
-                <th className={`${TH} text-center`}>ผู้ใช้</th>
-                <th className={TH}>วันที่เพิ่ม</th>
-                <th className={`${TH} text-right`}>จัดการ</th>
+                <th>ชื่อบ้าน</th>
+                <th>ที่อยู่</th>
+                <th>ห้องน้ำ</th>
+                <th>ผู้ใช้</th>
+                <th>วันที่เพิ่ม</th>
+                <th>จัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody>
               <TableStates
                 colSpan={6}
                 loading={loading}
@@ -82,26 +85,26 @@ export default function HousesManager() {
                 emptyText={search ? 'ไม่พบบ้านที่ตรงกับคำค้นหา' : 'ยังไม่มีบ้านในระบบ'}
               />
               {data.items.map((/** @type {HouseItem} */ h) => (
-                <tr key={h.id} className="hover:bg-subtle/50">
-                  <td className={`${TD} font-semibold text-ink-muted`}>{h.name}</td>
-                  <td data-label="ที่อยู่" className={`${TD} max-w-xs text-ink`}>
+                <tr key={h.id}>
+                  <td className="font-semibold text-ink">{h.name}</td>
+                  <td data-label="ที่อยู่" className="max-w-md">
                     <span className="line-clamp-2">{h.address}</span>
                   </td>
-                  <td data-label="ห้องน้ำ" className={`${TD} text-center text-ink`}>
+                  <td data-label="ห้องน้ำ" className="text-center text-ink">
                     {h.bathroomCount}
                   </td>
-                  <td data-label="ผู้ใช้" className={`${TD} text-center text-ink`}>
+                  <td data-label="ผู้ใช้" className="text-center text-ink">
                     {h.userCount}
                   </td>
-                  <td data-label="วันที่เพิ่ม" className={`${TD} text-ink-subtle`}>
+                  <td data-label="วันที่เพิ่ม" className="whitespace-nowrap">
                     {formatDate(h.createdAt)}
                   </td>
-                  <td className={`${TD} text-right`}>
-                    <div className="inline-flex gap-1">
+                  <td>
+                    <div className="inline-flex gap-1.5">
                       <button
                         type="button"
                         onClick={() => setDetailId(h.id)}
-                        className="inline-flex size-9 items-center justify-center rounded-[10px] text-info transition-colors hover:bg-info/15"
+                        className="icon-act"
                         aria-label={`ดูรายละเอียด ${h.name}`}
                         title="ดูรายละเอียด"
                       >
@@ -110,7 +113,7 @@ export default function HousesManager() {
                       <button
                         type="button"
                         onClick={() => setForm({ mode: 'edit', house: h })}
-                        className="inline-flex size-9 items-center justify-center rounded-[10px] text-primary-strong transition-colors hover:bg-primary/15"
+                        className="icon-act"
                         aria-label={`แก้ไข ${h.name}`}
                         title="แก้ไข"
                       >

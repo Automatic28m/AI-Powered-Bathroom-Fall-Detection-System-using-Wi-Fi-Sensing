@@ -53,7 +53,7 @@ export function DeviceStatusCell({ bathroomId }) {
           <span
             key={name}
             title={`${name}: ${STATE_STYLES[state].label}`}
-            className={`inline-flex h-[30px] items-center gap-1.5 rounded-[10px] px-2.5 text-[13px] font-bold ${STATE_STYLES[state].chip}`}
+            className={`inline-flex h-[30px] items-center gap-1.5 rounded-[10px] px-2.5 text-[13px] font-medium ${STATE_STYLES[state].chip}`}
           >
             <Dot />
             {name}
@@ -61,7 +61,7 @@ export function DeviceStatusCell({ bathroomId }) {
           </span>
         ))
       }
-      <span className="min-w-16 text-right font-bold tabular-nums text-ink-muted">
+      <span className="min-w-16 text-right tabular-nums">
         {status.flowing ? device.hz.toFixed(1) : '0'} Hz
       </span>
     </span>
@@ -76,14 +76,14 @@ export function DeviceSummary({ bathroomIds, partial }) {
   useDeviceTick(1000)
   const links = bathroomIds.map((id) => statusOf(getDevice(id)).link)
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
       {
         /** @type {const} */ (['ok', 'warn', 'bad']).map((state) => (
           <span
             key={state}
-            className={`inline-flex h-[34px] items-center gap-2 rounded-full px-3.5 text-sm font-semibold ${STATE_STYLES[state].chip}`}
+            className={`inline-flex items-center gap-2 text-sm ${STATE_STYLES[state].text}`}
           >
-            <Dot />
+            <Dot className="!size-2" />
             {STATE_STYLES[state].label} {links.filter((l) => l === state).length} ห้อง
           </span>
         ))

@@ -8,11 +8,21 @@ import { USER_NAV } from '@/lib/user-nav'
 
 export default function BottomNav() {
   const pathname = usePathname()
+  const activeIndex = USER_NAV.findIndex((item) => item.href === pathname)
   return (
     <nav
       aria-label="เมนูหลัก"
       className="glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-x-0 border-b-0 px-1 pb-[env(safe-area-inset-bottom)] shadow-pop lg:hidden"
     >
+      {activeIndex >= 0 && (
+        <span
+          className="pointer-events-none absolute inset-y-0 left-1 w-[calc((100%-0.5rem)/4)] transition-transform duration-300 ease-out"
+          style={{ transform: `translateX(${activeIndex * 100}%)` }}
+          aria-hidden="true"
+        >
+          <span className="mx-auto block h-[3px] w-10 rounded-b-full [background:var(--violet)]" />
+        </span>
+      )}
       {USER_NAV.map(({ href, short, icon: Icon }) => {
         const active = pathname === href
         return (

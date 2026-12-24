@@ -85,12 +85,12 @@ export default function HouseFormModal({ state, onClose, onSaved }) {
             aria-invalid={Boolean(fieldErrors.address)}
           />
         </Field>
-        <p className="text-xs text-ink-subtle">วันที่เพิ่มบ้านจะบันทึกโดยอัตโนมัติ</p>
+        <p className="text-[13.5px] text-ink-subtle">วันที่เพิ่มบ้านจะบันทึกโดยอัตโนมัติ</p>
         <div className="flex justify-end gap-3 pt-2">
           <button type="button" className="sedap-btn-outline" onClick={close} disabled={pending}>
             ยกเลิก
           </button>
-          <button type="submit" className="sedap-btn-primary h-11" disabled={pending}>
+          <button type="submit" className="sedap-btn-primary" disabled={pending}>
             {pending ? 'กำลังบันทึก…' : 'บันทึก'}
           </button>
         </div>

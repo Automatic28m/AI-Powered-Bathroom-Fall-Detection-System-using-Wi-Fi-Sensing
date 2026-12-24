@@ -6,7 +6,9 @@
 // says which one with a numbered mark. Add nothing that no source says; when a source
 // changes, update the step, its mark and the access date together.
 import { useState } from 'react'
-import { Ban, BookOpen, Brain, MessageCircle, ShieldCheck, Smile, Stethoscope } from 'lucide-react'
+import { Phone } from 'lucide-react'
+import PageHeader from '@/components/PageHeader'
+import Card from '@/components/hub/Card'
 
 // Checked on 22 Dec 2026 (2569)
 const ACCESSED = '22 ธ.ค. 2569'
@@ -54,7 +56,6 @@ const CASES = [
   {
     id: 'hurt',
     label: 'ขยับไม่ได้ ลุกเองไม่ได้ หรือเจ็บมาก',
-    icon: MessageCircle,
     title: 'ห้ามอุ้มหรือเคลื่อนย้าย แล้วโทร 1669',
     steps: [
       ['ถ้าขยับไม่ได้ ให้ญาติหรือผู้ดูแลโทร 1669', [3]],
@@ -69,7 +70,6 @@ const CASES = [
   {
     id: 'ok',
     label: 'รู้สึกตัวดี ไม่เจ็บ ลุกเองได้',
-    icon: Smile,
     title: 'ค่อย ๆ ให้ลุกเอง คอยประคอง แต่อย่ายกตัวแทน',
     steps: [
       ['ไม่ต้องรีบ อย่าลุกเร็วเกินไป', [5]],
@@ -118,95 +118,67 @@ export default function FirstAidGuide() {
   const current = CASES.find((c) => c.id === open) ?? CASES[0]
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">เมื่อพบคนล้ม</h1>
-        <p className="mt-1 text-sm text-ink-subtle">
-          ตั้งสติ แล้วทำตามทีละขั้น · ข้อมูลจากหน่วยงานด้านสาธารณสุข (ดูแหล่งที่มาท้ายหน้า)
-        </p>
+    <div className="hub-sheet">
+      <PageHeader
+        title="เมื่อพบคนล้ม"
+        subtitle="ตั้งสติ แล้วทำตามทีละขั้น ข้อมูลจากหน่วยงานด้านสาธารณสุข (ดูแหล่งที่มาท้ายหน้า)"
+      />
+
+      <a href="tel:1669" className="hub-call">
+        <Phone className="hub-ring size-[26px]" />
+        <span>
+          <b>โทร 1669</b>
+          การแพทย์ฉุกเฉิน
+        </span>
+      </a>
+
+      <div className="hub-aid">
+        <div>
+          <Card title="1. ตั้งสติและประเมินก่อน">
+            <Steps items={FIRST_STEPS} />
+          </Card>
+          <Card title="2. ผู้ล้มเป็นอย่างไร" sub="เลือกสิ่งที่พบ">
+            <div className="hub-choices md:grid-cols-2" role="group" aria-label="อาการที่พบ">
+              {CASES.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={id === open}
+                  onClick={() => setOpen(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div key={open} className="animate-rise-in" aria-live="polite">
+              <h3 className="mb-3 mt-5 text-lg font-semibold text-ink">{current.title}</h3>
+              <Steps items={current.steps} numbered />
+            </div>
+          </Card>
+          <Card title="3. หลังจากนั้น">
+            <Steps items={AFTER} />
+          </Card>
+        </div>
+        <div>
+          <Card title="ถ้าศีรษะกระแทก" danger>
+            <p className="mb-3 text-ink-muted">
+              ใน 24 ชั่วโมงแรกควรมีคนอยู่ใกล้ชิด และปลุกทุก 2–4 ชั่วโมง ถ้ามีอาการต่อไปนี้ ให้รีบพบแพทย์ทันที
+              <Cite ids={[4]} />
+            </p>
+            <Steps items={HEAD_SIGNS.map((t) => [t, []])} />
+          </Card>
+          <Card title="สิ่งที่ไม่ควรทำ">
+            <Steps items={DONTS} />
+          </Card>
+        </div>
       </div>
 
-      <section className="sedap-card">
-        <h2 className="flex items-center gap-2 font-brand text-lg font-bold text-ink">
-          <ShieldCheck className="size-5 text-primary-strong" />
-          1. ตั้งสติและประเมินก่อน
-        </h2>
-        <Steps items={FIRST_STEPS} />
-      </section>
-
-      <section className="sedap-card">
-        <h2 className="font-brand text-lg font-bold text-ink">2. ผู้ล้มเป็นอย่างไร</h2>
-        <p className="mt-1 text-sm text-ink-subtle">เลือกสิ่งที่พบ</p>
-        <div className="mt-4 grid gap-2 md:grid-cols-2" role="group" aria-label="อาการที่พบ">
-          {CASES.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={id === open}
-              onClick={() => setOpen(id)}
-              className={`flex min-h-14 items-center gap-3 rounded-2xl border-2 px-4 py-2 text-left text-base font-semibold transition-colors ${
-                id === open
-                  ? 'border-danger bg-danger/10 text-danger-strong'
-                  : 'border-line text-ink-muted hover:border-line-strong'
-              }`}
-            >
-              <Icon className="size-5 shrink-0" />
-              {label}
-            </button>
-          ))}
-        </div>
-        <div aria-live="polite">
-          <h3 className="mt-6 text-lg font-bold text-ink">{current.title}</h3>
-          <Steps items={current.steps} numbered />
-        </div>
-      </section>
-
-      <section className="sedap-card">
-        <h2 className="flex items-center gap-2 font-brand text-lg font-bold text-ink">
-          <Stethoscope className="size-5 text-primary-strong" />
-          3. หลังจากนั้น
-        </h2>
-        <Steps items={AFTER} />
-      </section>
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <section className="sedap-card">
-          <h2 className="flex items-center gap-2 font-brand text-lg font-bold text-danger-strong">
-            <Brain className="size-5 shrink-0" />
-            ถ้าศีรษะกระแทก
-          </h2>
-          <p className="mt-2 text-base leading-relaxed text-ink-muted">
-            ใน 24 ชั่วโมงแรกควรมีคนอยู่ใกล้ชิด และปลุกทุก 2–4 ชั่วโมง ถ้ามีอาการต่อไปนี้ ให้รีบพบแพทย์ทันที
-            <Cite ids={[4]} />
-          </p>
-          <ul className="mt-3 list-disc space-y-2 pl-5 text-base leading-relaxed text-ink-muted marker:text-ink-subtle">
-            {HEAD_SIGNS.map((t) => (
-              <li key={t}>{t}</li>
-            ))}
-          </ul>
-        </section>
-        <section className="sedap-card">
-          <h2 className="flex items-center gap-2 font-brand text-lg font-bold text-ink">
-            <Ban className="size-5 text-danger-strong" />
-            สิ่งที่ไม่ควรทำ
-          </h2>
-          <Steps items={DONTS} />
-        </section>
-      </div>
-
-      <section className="sedap-card" aria-labelledby="first-aid-sources">
-        <h2
-          id="first-aid-sources"
-          className="flex items-center gap-2 font-brand text-base font-bold text-ink"
-        >
-          <BookOpen className="size-[18px] text-ink-subtle" />
-          แหล่งที่มา
-        </h2>
-        <ol className="mt-3 space-y-2.5 text-sm leading-relaxed text-ink-muted">
+      <Card title="แหล่งที่มา">
+        <ol className="space-y-2 text-[14.5px] text-ink-muted">
           {SOURCES.map((s) => (
-            <li key={s.id} id={`source-${s.id}`} className="flex gap-2 scroll-mt-24">
-              <span className="font-semibold text-ink">[{s.id}]</span>
-              <span>
+            <li key={s.id} id={`source-${s.id}`} className="flex scroll-mt-24 gap-2">
+              <span className="text-ink-subtle">[{s.id}]</span>
+              <span className="min-w-0">
                 {s.org}. “{s.title}”{s.date ? ` (${s.date})` : ''}.{' '}
                 <a
                   href={s.url}
@@ -215,41 +187,34 @@ export default function FirstAidGuide() {
                   className="break-all text-accent-strong underline-offset-2 hover:underline"
                 >
                   {s.url}
-                </a>{' '}
-                เข้าถึงเมื่อ {ACCESSED}
+                </a>
               </span>
             </li>
           ))}
         </ol>
-        <p className="mt-4 text-xs leading-relaxed text-ink-subtle">
-          เป็นคำแนะนำเบื้องต้น ไม่แทนคำวินิจฉัยของแพทย์ หากไม่แน่ใจให้ขอความช่วยเหลือจากหน่วยแพทย์ฉุกเฉิน
+        <p className="mt-3 text-sm text-ink-subtle">
+          เข้าถึงเมื่อ {ACCESSED} เป็นคำแนะนำเบื้องต้น ไม่แทนคำวินิจฉัยของแพทย์
+          หากไม่แน่ใจให้ขอความช่วยเหลือจากหน่วยแพทย์ฉุกเฉิน
         </p>
-      </section>
+      </Card>
     </div>
   )
 }
 
 /** @param {{ items: (string | number[])[][], numbered?: boolean }} props */
 function Steps({ items, numbered = false }) {
+  const List = numbered ? 'ol' : 'ul'
   return (
-    <ol className={`mt-3 space-y-3 ${numbered ? '' : 'list-disc pl-5 marker:text-ink-subtle'}`}>
-      {items.map(([text, ids], i) => (
-        <li
-          key={/** @type {string} */ (text)}
-          className={`text-base leading-relaxed text-ink-muted ${numbered ? 'flex gap-3' : ''}`}
-        >
-          {numbered && (
-            <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-ink text-sm font-bold text-page">
-              {i + 1}
-            </span>
-          )}
+    <List className={numbered ? 'hub-steps-list' : 'hub-dots'}>
+      {items.map(([text, ids]) => (
+        <li key={/** @type {string} */ (text)}>
           <span>
             {text}
             <Cite ids={/** @type {number[]} */ (ids)} />
           </span>
         </li>
       ))}
-    </ol>
+    </List>
   )
 }
 

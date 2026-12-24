@@ -9,8 +9,14 @@ import { Download, ExternalLink, ImageOff, Maximize2, Minus, Plus, X } from 'luc
 import FallReview from '@/components/falls/FallReview'
 import Modal from '@/components/Modal'
 import Portal from '@/components/Portal'
-import { formatConfidence, heatmapUrl, isTestFall, TEST_FALL_LABEL } from '@/lib/fall-display'
-import { formatDateTime } from '@/lib/format'
+import {
+  formatConfidence,
+  formatTime,
+  heatmapUrl,
+  isTestFall,
+  TEST_FALL_LABEL,
+} from '@/lib/fall-display'
+import { formatDate, formatDateTime } from '@/lib/format'
 
 const ZOOMS = [1, 1.5, 2, 3]
 
@@ -19,7 +25,12 @@ const ZOOMS = [1, 1.5, 2, 3]
  */
 export default function HeatmapModal({ event, onClose }) {
   return (
-    <Modal open={Boolean(event)} title="รายละเอียดการล้ม" onClose={onClose} maxWidth="max-w-4xl">
+    <Modal
+      open={Boolean(event)}
+      title={event ? `${event.bathroom.name} ${formatDateTime(event.detectedAt)}` : ''}
+      onClose={onClose}
+      maxWidth="max-w-[45rem]"
+    >
       {/* key: a new event starts with a fresh image state */}
       {event && <HeatmapBody key={event.id} event={event} />}
     </Modal>
@@ -36,7 +47,8 @@ function HeatmapBody({ event }) {
   const rows = [
     ['บ้าน', event.bathroom.house.name],
     ['ห้องน้ำ', event.bathroom.name],
-    ['วันเวลา', formatDateTime(event.detectedAt)],
+    ['วันเวลา', `${formatDate(event.detectedAt)} ${formatTime(event.detectedAt)}`],
+    ['ความเชื่อมั่น AI', formatConfidence(event.confidence)],
     ['ผลการจำแนก', result.label === 'fall' ? 'ล้ม (fall)' : (result.label ?? '—')],
     ['รุ่นโมเดล', event.modelVersion],
     ...(isTestFall(event) ? [['ชนิดข้อมูล', `${TEST_FALL_LABEL} (ไม่ใช่การล้มจริง)`]] : []),
@@ -46,15 +58,15 @@ function HeatmapBody({ event }) {
   ]
 
   return (
-    <div className="grid gap-6 md:grid-cols-[3fr_2fr]">
-      <div className="space-y-3">
-        <div className="group relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-subtle">
-          {failed ? (
-            <div className="flex flex-col items-center gap-2 text-sm text-ink-subtle">
-              <ImageOff className="size-8" />
-              ไม่พบไฟล์ภาพ Heatmap
-            </div>
-          ) : (
+    <div className="space-y-4">
+      <div className="hub-heat">
+        {failed ? (
+          <div className="flex flex-col items-center gap-2 text-ink-subtle">
+            <ImageOff className="size-8" />
+            ไม่พบไฟล์ภาพ Heatmap
+          </div>
+        ) : (
+          <>
             <button
               type="button"
               onClick={() => setFullscreen(true)}
@@ -68,74 +80,53 @@ function HeatmapBody({ event }) {
                 className="size-full object-contain"
                 onError={() => setFailed(true)}
               />
-              <span className="absolute right-2 top-2 rounded-lg bg-black/50 p-1.5 text-white opacity-0 transition-opacity group-hover:opacity-100">
+            </button>
+            <div className="absolute right-2 top-2 flex gap-1.5">
+              <button
+                type="button"
+                onClick={() => setFullscreen(true)}
+                className="icon-btn !size-10"
+                aria-label="เต็มจอ"
+                title="เต็มจอ"
+              >
                 <Maximize2 className="size-4" />
-              </span>
-            </button>
-          )}
-        </div>
-        {!failed && (
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setFullscreen(true)}
-              className="sedap-btn-outline h-9 px-3"
-            >
-              <Maximize2 className="size-4" /> เต็มจอ
-            </button>
-            <a href={url} target="_blank" rel="noopener" className="sedap-btn-outline h-9 px-3">
-              <ExternalLink className="size-4" /> เปิดแท็บใหม่
-            </a>
-            <a
-              href={url}
-              download={`heatmap-${event.id}.png`}
-              className="sedap-btn-outline h-9 px-3"
-            >
-              <Download className="size-4" /> ดาวน์โหลด
-            </a>
-          </div>
+              </button>
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener"
+                className="icon-btn !size-10"
+                aria-label="เปิดแท็บใหม่"
+                title="เปิดแท็บใหม่"
+              >
+                <ExternalLink className="size-4" />
+              </a>
+              <a
+                href={url}
+                download={`heatmap-${event.id}.png`}
+                className="icon-btn !size-10"
+                aria-label="ดาวน์โหลด"
+                title="ดาวน์โหลด"
+              >
+                <Download className="size-4" />
+              </a>
+            </div>
+          </>
         )}
       </div>
 
-      {/* The question comes first on a phone, before the picture */}
-      <div className="order-first space-y-5 md:order-none">
-        <FallReview event={event} />
-        <ConfidenceMeter confidence={event.confidence} />
-        <dl className="grid grid-cols-[7rem_1fr] gap-x-4 gap-y-3 text-sm">
-          {rows.map(([label, value]) => (
-            <div key={label} className="contents">
-              <dt className="text-ink-subtle">{label}</dt>
-              <dd className="break-words font-medium text-ink-muted">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+      <dl className="hub-facts">
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <FallReview event={event} />
 
       {fullscreen && <FullscreenImage src={url} alt={alt} onClose={() => setFullscreen(false)} />}
-    </div>
-  )
-}
-
-/** @param {{ confidence: number }} props */
-function ConfidenceMeter({ confidence }) {
-  const pct = Math.max(0, Math.min(100, Math.round(confidence * 100)))
-  const tone = pct >= 80 ? 'bg-danger' : pct >= 50 ? 'bg-warning' : 'bg-info'
-  return (
-    <div className="rounded-xl bg-subtle p-4">
-      <div className="flex items-baseline justify-between">
-        <span className="text-sm text-ink-subtle">ความเชื่อมั่น AI</span>
-        <span className="text-2xl font-bold text-ink">{formatConfidence(confidence)}</span>
-      </div>
-      <div
-        className="mt-2 h-2 overflow-hidden rounded-full bg-line"
-        role="meter"
-        aria-label="ความเชื่อมั่น AI"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={pct}
-      >
-        <div className={`h-full rounded-full ${tone}`} style={{ width: `${pct}%` }} />
-      </div>
     </div>
   )
 }

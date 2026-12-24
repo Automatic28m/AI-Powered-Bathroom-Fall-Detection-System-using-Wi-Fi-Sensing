@@ -1,48 +1,34 @@
-'use client'
-
-// FallSense logo: gradient squircle with Wi-Fi arcs and the mascot's eyes.
+// FallSense logo: a house with a Wi-Fi sign inside, drawn in the accent color.
 // Same drawing as app/icon.svg (the browser tab icon).
-import { useId } from 'react'
 
 /** @param {{ className?: string }} props */
-export function LogoMark({ className = 'size-10' }) {
-  const id = useId()
+export function LogoMark({ className = 'size-9' }) {
   return (
-    <svg viewBox="0 0 64 64" className={`shrink-0 ${className}`} aria-hidden="true">
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#5fd9e3" />
-          <stop offset=".45" stopColor="#8fb8ff" />
-          <stop offset="1" stopColor="#a78bfa" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="18" fill={`url(#${id})`} />
-      <path
-        d="M20 22a17 17 0 0 1 24 0"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="4.5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M26 28a8.5 8.5 0 0 1 12 0"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="4.5"
-        strokeLinecap="round"
-        opacity=".8"
-      />
-      <ellipse cx="25" cy="42" rx="3.6" ry="5" fill="#2b2540" />
-      <ellipse cx="39" cy="42" rx="3.6" ry="5" fill="#2b2540" />
+    <svg
+      viewBox="0 0 40 40"
+      className={`shrink-0 text-accent ${className}`}
+      fill="none"
+      stroke="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M7 17.5 20 6l13 11.5V33H7z" strokeWidth="4" strokeLinejoin="round" />
+      <path d="M13.5 22.5a9.5 9.5 0 0 1 13 0" strokeWidth="2.8" strokeLinecap="round" />
+      <circle cx="20" cy="27" r="2.2" fill="currentColor" stroke="none" />
     </svg>
   )
 }
 
-/** "FallSense." word mark @param {{ className?: string }} props */
-export function LogoText({ className = 'text-xl' }) {
+/** The mark, the name and what the system does @param {{ className?: string }} props */
+export default function Logo({ className = '' }) {
   return (
-    <span className={`font-brand font-bold tracking-tight text-ink ${className}`}>
-      FallSense<span className="text-accent">.</span>
+    <span className={`inline-flex items-center gap-3 ${className}`}>
+      <LogoMark />
+      <span className="rail-text min-w-0 leading-tight">
+        <b className="block text-xl font-semibold text-ink">FallSense</b>
+        <span className="block whitespace-nowrap text-[12.5px] text-ink-subtle">
+          เฝ้าระวังการล้มในห้องน้ำ
+        </span>
+      </span>
     </span>
   )
 }

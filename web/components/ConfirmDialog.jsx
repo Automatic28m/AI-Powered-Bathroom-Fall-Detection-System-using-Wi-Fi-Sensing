@@ -29,7 +29,7 @@ export default function ConfirmDialog({
 }) {
   return (
     <Modal open={open} title={title} onClose={onClose} maxWidth="max-w-md">
-      <div className="text-sm leading-relaxed text-ink-muted">{message}</div>
+      <div className="leading-relaxed text-ink-muted">{message}</div>
       {error && (
         <p
           role="alert"
@@ -48,8 +48,8 @@ export default function ConfirmDialog({
           disabled={pending}
           className={
             destructive
-              ? 'inline-flex h-11 items-center justify-center rounded-full bg-danger px-5 text-sm font-semibold text-on-danger transition-colors hover:bg-danger-strong disabled:opacity-50'
-              : 'sedap-btn-primary h-11'
+              ? 'inline-flex h-11 items-center justify-center rounded-xl bg-danger px-5 font-medium text-on-danger transition-colors hover:bg-danger-strong disabled:opacity-50'
+              : 'sedap-btn-primary'
           }
         >
           {pending ? 'กำลังดำเนินการ…' : confirmLabel}

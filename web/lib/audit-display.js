@@ -1,11 +1,11 @@
 // Thai labels and one-line summaries for audit_logs rows (WA-17).
 // Safe to import in the browser: no server-only code.
 
-export const ACTION_LABELS = {
-  create: { label: 'เพิ่ม', className: 'bg-primary/15 text-primary-strong' },
-  update: { label: 'แก้ไข', className: 'bg-info/15 text-info' },
-  delete: { label: 'ลบ', className: 'bg-danger/15 text-danger-strong' },
-}
+export const ACTION_LABELS = /** @type {const} */ ({
+  create: { label: 'เพิ่ม', tone: 'ok' },
+  update: { label: 'แก้ไข', tone: 'accent' },
+  delete: { label: 'ลบ', tone: 'bad' },
+})
 
 export const ENTITY_LABELS = {
   account: 'บัญชี',

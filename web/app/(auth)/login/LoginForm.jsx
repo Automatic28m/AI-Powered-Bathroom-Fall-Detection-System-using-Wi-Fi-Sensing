@@ -49,11 +49,11 @@ export default function LoginForm() {
   }
 
   return (
-    <form className="mt-8 space-y-5" onSubmit={handleSubmit} noValidate>
+    <form className="mt-6 space-y-4" onSubmit={handleSubmit} noValidate>
       {error && (
         <div
           role="alert"
-          className="flex animate-pop-in items-start gap-2.5 rounded-2xl bg-danger/15 px-4 py-3 text-sm text-danger-strong"
+          className="flex animate-pop-in items-start gap-2.5 rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger-strong"
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
           <span>{error}</span>
@@ -61,22 +61,21 @@ export default function LoginForm() {
       )}
 
       <div>
-        <label htmlFor="identifier" className="mb-1.5 block text-sm font-semibold text-ink">
-          Username หรือ Email
+        <label htmlFor="identifier" className="mb-1.5 block text-[15px] font-medium text-ink">
+          ชื่อผู้ใช้หรืออีเมล
         </label>
         <input
           id="identifier"
           name="identifier"
           type="text"
           autoComplete="username"
-          placeholder="you@example.com"
           required
           className="sedap-input"
         />
       </div>
 
       <div>
-        <label htmlFor="password" className="mb-1.5 block text-sm font-semibold text-ink">
+        <label htmlFor="password" className="mb-1.5 block text-[15px] font-medium text-ink">
           รหัสผ่าน
         </label>
         <div className="relative">
@@ -85,7 +84,6 @@ export default function LoginForm() {
             name="password"
             type={showPassword ? 'text' : 'password'}
             autoComplete="current-password"
-            placeholder="••••••••"
             required
             className="sedap-input pr-12"
           />
@@ -102,11 +100,7 @@ export default function LoginForm() {
         </div>
       </div>
 
-      <button
-        type="submit"
-        className="sedap-btn-primary !mt-7 h-[52px] w-full text-base"
-        disabled={pending}
-      >
+      <button type="submit" className="sedap-btn-primary !mt-6 h-[50px] w-full" disabled={pending}>
         {pending && <Loader2 className="size-4 animate-spin" />}
         {pending ? 'กำลังเข้าสู่ระบบ…' : 'เข้าสู่ระบบ'}
       </button>

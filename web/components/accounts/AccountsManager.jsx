@@ -3,23 +3,20 @@
 // /admin/accounts: list (WA-4), add admin/user (WA-1, WA-3), on/off (WA-5), delete admin (WA-2),
 // edit a user's details and reset their password
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, KeyRound, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { KeyRound, Pencil, Plus, Trash2 } from 'lucide-react'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import Notice, { useNotice } from '@/components/Notice'
-import { SkeletonRows } from '@/components/TableStates'
+import PageHeader from '@/components/PageHeader'
+import Pagination from '@/components/Pagination'
+import SearchInput from '@/components/SearchInput'
+import StatusText from '@/components/StatusText'
+import Switch from '@/components/Switch'
+import TableStates from '@/components/TableStates'
 import { formatDate } from '@/lib/format'
 import { AccountEditModal, ResetPasswordModal } from './AccountEditModal'
 import AccountFormModal from './AccountFormModal'
 
 const PAGE_SIZE = 20
-const ICON_BUTTON =
-  'inline-flex size-9 items-center justify-center rounded-[10px] transition-colors'
-
-const ROLE_BADGE = {
-  admin: { label: 'ผู้ดูแลระบบ', className: 'bg-info/15 text-info' },
-  user: { label: 'ผู้ใช้งาน', className: 'bg-primary/15 text-primary-strong' },
-}
-
 /**
  * @typedef {import('@/lib/accounts').AccountItem} AccountItem
  * @typedef {{ kind: 'delete' | 'disable', account: AccountItem } | null} PendingAction
@@ -143,55 +140,47 @@ export default function AccountsManager({ currentUserId }) {
     else setPendingAction(null)
   }
 
-  const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE))
+  const filtered = Boolean(role || search)
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">จัดการบัญชีผู้ใช้งาน</h1>
-          <p className="mt-1 text-sm text-ink-subtle">
-            เพิ่มบัญชี แก้ไขข้อมูล ตั้งรหัสผ่านใหม่ และเปิดหรือปิดการใช้งาน
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            className="sedap-btn-outline h-12"
-            onClick={() => setFormRole('admin')}
-          >
-            <Plus className="size-4" /> เพิ่ม Admin
-          </button>
-          <button type="button" className="sedap-btn-primary" onClick={() => setFormRole('user')}>
-            <Plus className="size-4" /> เพิ่ม User
-          </button>
-        </div>
-      </div>
+    <div className="hub-sheet">
+      <PageHeader
+        title="บัญชีผู้ใช้งาน"
+        subtitle="เพิ่มบัญชี แก้ไขข้อมูล ตั้งรหัสผ่านใหม่ และเปิดหรือปิดการใช้งาน"
+        note={
+          loading && !data.total
+            ? 'กำลังโหลด…'
+            : filtered
+              ? `พบ ${data.total} บัญชี`
+              : `${data.total} บัญชีในระบบ`
+        }
+      >
+        <button type="button" className="sedap-btn-primary" onClick={() => setFormRole('admin')}>
+          <Plus className="size-4" /> เพิ่มบัญชีผู้ดูแลระบบ
+        </button>
+        <button type="button" className="sedap-btn-outline" onClick={() => setFormRole('user')}>
+          <Plus className="size-4" /> เพิ่มบัญชีผู้ใช้งาน
+        </button>
+      </PageHeader>
 
       <Notice notice={notice} onClose={closeNotice} />
 
-      <div className="sedap-card p-0">
+      <div className="sedap-card">
         {/* Filters */}
-        <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center sm:p-6">
-          <div className="relative flex-1">
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="ค้นหาชื่อผู้ใช้ / ชื่อ / อีเมล..."
-              className="sedap-input pr-11"
-              aria-label="ค้นหาบัญชี"
-            />
-            <Search className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-ink-subtle" />
-          </div>
+        <div className="hub-filters">
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="ค้นหาชื่อผู้ใช้ / ชื่อ / อีเมล..."
+            label="ค้นหาบัญชี"
+          />
           <select
             value={role}
             onChange={(e) => {
               setRole(e.target.value)
               setPage(1)
             }}
-            className="sedap-input sm:w-48"
+            className="sedap-input"
             aria-label="กรองตามบทบาท"
           >
             <option value="">ทุกบทบาท</option>
@@ -201,115 +190,83 @@ export default function AccountsManager({ currentUserId }) {
         </div>
 
         {/* Table */}
-        <div className="card-table relative">
-          <table className="w-full min-w-[880px] text-left text-sm">
-            <thead className="bg-subtle/60 text-xs font-semibold uppercase text-ink-muted">
+        <div className="card-table">
+          <table className="min-w-[880px]">
+            <thead>
               <tr>
-                <th className="px-6 py-3">ชื่อผู้ใช้</th>
-                <th className="px-4 py-3">อีเมล</th>
-                <th className="px-4 py-3">บทบาท</th>
-                <th className="px-4 py-3">บ้านที่ผูก</th>
-                <th className="px-4 py-3 text-center">ห้องที่ติดตาม</th>
-                <th className="px-4 py-3">วันที่เพิ่ม</th>
-                <th className="px-4 py-3">สถานะ</th>
-                <th className="px-6 py-3 text-right">จัดการ</th>
+                <th>บัญชี</th>
+                <th>อีเมล</th>
+                <th>บทบาท</th>
+                <th>บ้านที่ผูก</th>
+                <th>ห้องที่ติดตาม</th>
+                <th>วันที่เพิ่ม</th>
+                <th>เปิดใช้งาน</th>
+                <th>จัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
-              {loading && data.items.length === 0 && !loadError && <SkeletonRows colSpan={8} />}
-              {loadError && (
-                <tr>
-                  <td colSpan={8} className="px-6 py-10 text-center text-danger-strong">
-                    {loadError}
-                  </td>
-                </tr>
-              )}
-              {!loading && !loadError && data.items.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="px-6 py-10 text-center text-ink-subtle">
-                    ไม่พบบัญชีที่ตรงกับเงื่อนไข
-                  </td>
-                </tr>
-              )}
+            <tbody>
+              <TableStates
+                colSpan={8}
+                loading={loading}
+                error={loadError}
+                empty={data.items.length === 0}
+                emptyText="ไม่พบบัญชีที่ตรงกับเงื่อนไข"
+              />
               {data.items.map((a) => {
                 const isSelf = a.id === currentUserId
-                const badge = ROLE_BADGE[a.role]
                 return (
-                  <tr key={a.id} className="hover:bg-subtle/50">
-                    <td className="px-6 py-4">
-                      <p className="font-semibold text-ink-muted">
-                        {a.username}
-                        {isSelf && (
-                          <span className="ml-2 text-xs font-normal text-ink-subtle">(คุณ)</span>
-                        )}
-                      </p>
-                      <p className="text-xs text-ink-subtle">{a.fullName}</p>
-                    </td>
-                    <td data-label="อีเมล" className="break-all px-4 py-4 text-ink">
-                      {a.email}
-                    </td>
-                    <td data-label="บทบาท" className="px-4 py-4">
-                      <span
-                        className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${badge.className}`}
-                      >
-                        {badge.label}
+                  <tr key={a.id}>
+                    <td>
+                      <span className="flex items-center gap-3 leading-snug">
+                        <span className="hub-initial">{a.username.slice(0, 1).toUpperCase()}</span>
+                        <span className="min-w-0">
+                          <b className="block font-semibold text-ink">
+                            {a.username}
+                            {isSelf && (
+                              <span className="ml-1.5 font-normal text-ink-subtle">(คุณ)</span>
+                            )}
+                          </b>
+                          <span className="block text-[13.5px] text-ink-subtle">{a.fullName}</span>
+                        </span>
                       </span>
                     </td>
-                    <td data-label="บ้านที่ผูก" className="px-4 py-4 text-ink">
-                      {a.role === 'user' ? (a.house?.name ?? '—') : '—'}
+                    <td data-label="อีเมล" className="break-all">
+                      {a.email}
                     </td>
-                    <td data-label="ห้องที่ติดตาม" className="px-4 py-4 text-center text-ink">
-                      {a.role === 'user' ? a.watchedCount : '—'}
+                    <td
+                      data-label="บทบาท"
+                      className={`whitespace-nowrap ${a.role === 'admin' ? 'text-accent-strong' : 'text-ink-subtle'}`}
+                    >
+                      {a.role === 'admin' ? 'ผู้ดูแลระบบ' : 'ผู้ใช้งาน'}
                     </td>
-                    <td data-label="วันที่เพิ่ม" className="px-4 py-4 text-ink-subtle">
+                    <td data-label="บ้านที่ผูก">{a.role === 'user' ? (a.house?.name ?? '—') : '—'}</td>
+                    <td data-label="ห้องที่ติดตาม">{a.role === 'user' ? a.watchedCount : '—'}</td>
+                    <td data-label="วันที่เพิ่ม" className="whitespace-nowrap">
                       {formatDate(a.createdAt)}
                     </td>
-                    <td data-label="สถานะ" className="px-4 py-4">
+                    <td data-label="เปิดใช้งาน">
                       {a.role === 'user' ? (
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={a.isActive}
-                          aria-label={`${a.isActive ? 'ปิด' : 'เปิด'}การใช้งานบัญชี ${a.username}`}
+                        <Switch
+                          on={a.isActive}
+                          label={`${a.isActive ? 'ปิด' : 'เปิด'}การใช้งานบัญชี ${a.username}`}
                           disabled={toggling === a.id}
-                          onClick={() =>
-                            a.isActive
-                              ? (setActionError(''),
-                                setPendingAction({ kind: 'disable', account: a }))
-                              : turnOn(a)
-                          }
-                          className="flex items-center gap-2 disabled:opacity-50"
-                        >
-                          <span
-                            className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${
-                              a.isActive ? 'bg-accent' : 'bg-line-strong'
-                            }`}
-                          >
-                            <span
-                              className={`absolute top-0.5 size-5 rounded-full bg-surface shadow transition-transform ${
-                                a.isActive ? 'translate-x-[22px]' : 'translate-x-0.5'
-                              }`}
-                            />
-                          </span>
-                          <span
-                            className={`text-xs font-semibold ${a.isActive ? 'text-primary-strong' : 'text-secondary'}`}
-                          >
-                            {a.isActive ? 'เปิด' : 'ปิด'}
-                          </span>
-                        </button>
+                          onClick={() => {
+                            if (!a.isActive) return void turnOn(a)
+                            setActionError('')
+                            setPendingAction({ kind: 'disable', account: a })
+                          }}
+                        />
                       ) : (
-                        <span className="inline-flex items-center rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold text-primary-strong">
-                          ใช้งาน
-                        </span>
+                        <StatusText tone="ok">เปิดอยู่เสมอ</StatusText>
                       )}
                     </td>
-                    <td className="px-6 py-4 text-right">
+                    <td className="whitespace-nowrap">
                       {a.role === 'user' && (
-                        <span className="inline-flex gap-1">
+                        <span className="inline-flex gap-1.5">
                           <button
                             type="button"
                             onClick={() => setEditing(a)}
-                            className={`${ICON_BUTTON} text-ink-muted hover:bg-subtle`}
+                            className="icon-act"
                             aria-label={`แก้ไขข้อมูล ${a.username}`}
                             title="แก้ไขข้อมูล"
                           >
@@ -318,7 +275,7 @@ export default function AccountsManager({ currentUserId }) {
                           <button
                             type="button"
                             onClick={() => setResetting(a)}
-                            className={`${ICON_BUTTON} text-ink-muted hover:bg-subtle`}
+                            className="icon-act"
                             aria-label={`ตั้งรหัสผ่านใหม่ให้ ${a.username}`}
                             title="ตั้งรหัสผ่านใหม่"
                           >
@@ -334,7 +291,7 @@ export default function AccountsManager({ currentUserId }) {
                             setActionError('')
                             setPendingAction({ kind: 'delete', account: a })
                           }}
-                          className={`${ICON_BUTTON} text-danger hover:bg-danger/15`}
+                          className="icon-act text-danger-strong"
                           aria-label={`ลบบัญชี ${a.username}`}
                           title="ลบบัญชี"
                         >
@@ -349,33 +306,14 @@ export default function AccountsManager({ currentUserId }) {
           </table>
         </div>
 
-        {/* Pagination */}
-        <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-4 text-sm text-ink-subtle sm:px-6">
-          <span>ทั้งหมด {data.total} บัญชี</span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className="sedap-btn-outline h-9 px-3 disabled:opacity-40"
-              onClick={() => setPage((p) => p - 1)}
-              disabled={page <= 1 || loading}
-              aria-label="หน้าก่อนหน้า"
-            >
-              <ChevronLeft className="size-4" />
-            </button>
-            <span className="text-ink-muted">
-              {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              className="sedap-btn-outline h-9 px-3 disabled:opacity-40"
-              onClick={() => setPage((p) => p + 1)}
-              disabled={page >= totalPages || loading}
-              aria-label="หน้าถัดไป"
-            >
-              <ChevronRight className="size-4" />
-            </button>
-          </div>
-        </div>
+        <Pagination
+          page={page}
+          pageSize={PAGE_SIZE}
+          total={data.total}
+          unit="บัญชี"
+          disabled={loading}
+          onPage={setPage}
+        />
       </div>
 
       <AccountFormModal

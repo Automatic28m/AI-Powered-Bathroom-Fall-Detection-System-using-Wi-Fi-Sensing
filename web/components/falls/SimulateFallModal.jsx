@@ -112,7 +112,7 @@ function SimulateForm({ onClose, onDone }) {
         >
           ลบการล้มจำลองทั้งหมด
         </button>
-        <button type="submit" className="sedap-btn-primary h-11" disabled={pending || !bathroomId}>
+        <button type="submit" className="sedap-btn-primary" disabled={pending || !bathroomId}>
           {pending ? 'กำลังดำเนินการ…' : 'จำลองการล้ม'}
         </button>
       </div>

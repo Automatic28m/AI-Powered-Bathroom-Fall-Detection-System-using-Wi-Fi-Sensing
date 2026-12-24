@@ -6,7 +6,7 @@ export default function TestFallBadge({ event, className = '' }) {
   if (!isTestFall(event)) return null
   return (
     <span
-      className={`inline-flex whitespace-nowrap rounded-full bg-info/15 px-2 py-0.5 text-[10px] font-semibold text-info ${className}`}
+      className={`inline-block whitespace-nowrap rounded-lg bg-subtle px-2 text-xs font-normal leading-5 text-ink-subtle ${className}`}
     >
       {TEST_FALL_LABEL}
     </span>

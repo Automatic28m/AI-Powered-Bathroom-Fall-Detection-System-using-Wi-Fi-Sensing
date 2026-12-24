@@ -16,14 +16,14 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 export default function Pagination({ page, pageSize, total, unit, disabled = false, onPage }) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
   return (
-    <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-4 text-sm text-ink-subtle sm:px-6">
+    <div className="flex items-center justify-between gap-4 border-t border-line pt-3 text-sm text-ink-subtle">
       <span>
         ทั้งหมด {total} {unit}
       </span>
       <div className="flex items-center gap-2">
         <button
           type="button"
-          className="sedap-btn-outline h-9 px-3 disabled:opacity-40"
+          className="icon-act"
           onClick={() => onPage(page - 1)}
           disabled={page <= 1 || disabled}
           aria-label="หน้าก่อนหน้า"
@@ -35,7 +35,7 @@ export default function Pagination({ page, pageSize, total, unit, disabled = fal
         </span>
         <button
           type="button"
-          className="sedap-btn-outline h-9 px-3 disabled:opacity-40"
+          className="icon-act"
           onClick={() => onPage(page + 1)}
           disabled={page >= totalPages || disabled}
           aria-label="หน้าถัดไป"

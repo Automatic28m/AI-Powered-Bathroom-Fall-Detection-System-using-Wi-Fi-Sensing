@@ -1,36 +1,69 @@
 'use client'
 
-// /home (WU-2, Wireframes.md §8): the user's house, how many bathrooms they watch,
-// family in the same house, the day × time matrix of the house's falls (7/14/30 days, false alarms left out),
-// and the latest falls of the house with their heatmaps. Tapping a matrix cell narrows
-// the table to that weekday and time slot. New falls arrive over SSE and reload both.
+// /home (WU-2, Wireframes.md §8), "Night Hub" layout. Left: the picture of the chosen
+// bathroom and the bathrooms the user watches with their email switch. Right: days without
+// a fall, falls in the period, family in the same house, emergency call and the alarm
+// sound. Below: falls per day, the day × time matrix of the house's falls (7/14/30 days,
+// false alarms left out) and the latest falls with their heatmaps. Tapping a matrix cell
+// narrows the table to that weekday and time slot. New falls arrive over SSE.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Bell, Clock, Grid3x3, History, Info, ShowerHead, Users, X } from 'lucide-react'
-import { FallMatrix } from '@/components/falls/FallCharts'
+import {
+  AlertTriangle,
+  Bell,
+  BellRing,
+  Building2,
+  CalendarDays,
+  ChevronRight,
+  Clock,
+  History,
+  Phone,
+  ShieldCheck,
+  Siren,
+  Volume2,
+  X,
+} from 'lucide-react'
+import { FallMatrix, FallsPerDayChart, trendText } from '@/components/falls/FallCharts'
 import { useFallAlerts, useOnFall } from '@/components/falls/FallAlertsProvider'
 import FallTable from '@/components/falls/FallTable'
 import Pagination from '@/components/Pagination'
 import PeriodSwitch from '@/components/PeriodSwitch'
-import GreetingTile from '@/components/GreetingTile'
-import StatTile from '@/components/StatTile'
+import Card from '@/components/hub/Card'
+import Dial from '@/components/hub/Dial'
+import FallsSpark from '@/components/hub/FallsSpark'
+import HubHero, { HeroChip } from '@/components/hub/HubHero'
+import RoomTable from '@/components/hub/RoomTable'
+import SideCard, { SideTile } from '@/components/hub/SideCard'
+import Notice, { useNotice } from '@/components/Notice'
+import Switch from '@/components/Switch'
+import { ALARM_TONES } from '@/lib/alert-effects'
 import { apiRequest } from '@/lib/client-api'
+import { formatAgo } from '@/lib/fall-display'
 import { cellLabel } from '@/lib/fall-matrix'
+import { bangkokDay, daysBetween, newestFallFirst, toneOf, TONES } from '@/lib/fall-tone'
+import { formatDate } from '@/lib/format'
+import { useEmailAlerts } from '@/lib/use-email-alerts'
 import { useList } from '@/lib/use-list'
 import { useMyHouse } from '@/lib/use-my-house'
+import { useNow } from '@/lib/use-now'
 import { MATRIX_DAYS } from '@/lib/validators/fall-event'
 
-const PAGE_SIZE = 10
+const PAGE_SIZE = 8
 
-/** Today's date in Bangkok, "YYYY-MM-DD" */
-const bangkokToday = () =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date())
+const TONE_ICONS = { beep: Volume2, siren: Siren, chime: Bell }
+// The dial is full after this many days without a fall
+const CALM_DAYS = 30
 
 /** @param {{ userName?: string }} props */
 export default function UserHome({ userName = '' }) {
-  const { data: me, error: meError } = useMyHouse()
+  const { data: me, setData: setMe, error: meError } = useMyHouse()
+  const [notice, flash, closeNotice] = useNotice()
+  const { saving, toggle } = useEmailAlerts(setMe, flash)
+  const [selectedId, setSelectedId] = useState(/** @type {number | null} */ (null))
   const [page, setPage] = useState(1)
   const [matrixDays, setMatrixDays] = useState(/** @type {number} */ (30))
+  // The falls-per-day charts already have all the days, so their period is apart
+  const [trendDays, setTrendDays] = useState(/** @type {number} */ (30))
   const { stats: matrix, error: matrixError, reload: reloadMatrix } = useMyMatrix(matrixDays)
   // The matrix cell the table is narrowed to, with the period it was picked in
   const [cell, setCell] = useState(
@@ -54,7 +87,8 @@ export default function UserHome({ userName = '' }) {
   const { alerts } = useFallAlerts()
   const newIds = useMemo(() => new Set(alerts.map((a) => a.id)), [alerts])
   // Falls in my house today: only the total is used (pageSize 1)
-  const [today] = useState(bangkokToday)
+  const now = useNow() ?? new Date()
+  const today = bangkokDay(now)
   const todayFalls = useList(
     '/api/fall-events',
     { page: 1, pageSize: 1, from: today, to: today, counted: 1 },
@@ -65,6 +99,12 @@ export default function UserHome({ userName = '' }) {
     todayFalls.reload()
     reloadMatrix()
   })
+
+  // A new fall brings its bathroom into the picture
+  const newestAlert = alerts[0]
+  useEffect(() => {
+    if (newestAlert) setSelectedId(newestAlert.bathroom.id)
+  }, [newestAlert])
 
   /** @param {import('@/lib/fall-matrix').MatrixCell} picked */
   function pickCell(picked) {
@@ -83,171 +123,348 @@ export default function UserHome({ userName = '' }) {
   }
 
   const noHouse = me !== null && me.house === null
-  const alertsOn = me?.watches.filter((w) => w.alertsEnabled).length ?? 0
+  const series = matrix && [...matrix.earlier, ...matrix.series]
   const todayCount = todayFalls.data.total
-  const firstName = userName.split(' ')[0] || 'คุณ'
-  const status = !me
-    ? 'กำลังโหลดข้อมูลบ้าน…'
-    : todayCount > 0
-      ? `วันนี้พบการล้มในบ้าน ${todayCount} ครั้ง กรุณาตรวจสอบผู้สูงอายุ`
-      : me.house
-        ? `${me.house.name} · ติดตาม ${me.watches.length} ห้องน้ำ · วันนี้ยังไม่พบการล้ม`
-        : 'ยังไม่ได้เชื่อมกับบ้าน'
+  // The rooms the user watches, with their falls
+  const rooms = useMemo(() => {
+    const falls = new Map(matrix?.bathrooms.map((b) => [b.id, b]))
+    return newestFallFirst(
+      (me?.watches ?? []).map((w) => ({
+        ...w.bathroom,
+        watch: w,
+        lastFallAt: falls.get(w.bathroom.id)?.lastFallAt ?? null,
+        fallsInPeriod: falls.get(w.bathroom.id)?.fallsInPeriod ?? 0,
+      }))
+    )
+  }, [me, matrix])
+  const room = rooms.find((b) => b.id === selectedId) ?? rooms[0] ?? null
+  const tone = room ? toneOf(room, now) : 'calm'
+  const lastFall = (/** @type {string | null} */ at) => (at ? formatAgo(at, now) : 'ยังไม่เคย')
+
+  /** @param {1 | -1} step */
+  function stepRoom(step) {
+    const i = rooms.findIndex((b) => b.id === room?.id)
+    setSelectedId(rooms[(i + step + rooms.length) % rooms.length].id)
+  }
+  const status =
+    todayCount > 0
+      ? `พบการล้มวันนี้ ${todayCount} ครั้ง`
+      : todayFalls.error || (todayFalls.loading ? 'กำลังโหลดข้อมูลบ้าน…' : 'วันนี้ยังไม่พบการล้ม')
+
+  if (meError || noHouse) {
+    return (
+      <div className="hub-dash hub-solo">
+        <HubHero name={userName || 'คุณ'} status="" tone="wait" />
+        <section className="sedap-card">
+          <h2>{meError ? 'โหลดข้อมูลไม่สำเร็จ' : 'ยังไม่ได้ผูกกับบ้าน'}</h2>
+          <p role={meError ? 'alert' : undefined}>
+            {meError || 'กรุณาติดต่อผู้ดูแลระบบเพื่อจับคู่บ้านและห้องน้ำที่ต้องการติดตาม'}
+          </p>
+        </section>
+      </div>
+    )
+  }
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">
-          {me?.house?.name ?? 'บ้านของฉัน'}
-        </h1>
-        <p className="mt-1 text-sm text-ink-subtle">
-          {me?.house?.address ?? 'ภาพรวมห้องน้ำที่ติดตามและเหตุการณ์การล้มล่าสุด'}
-        </p>
-      </div>
-
-      {meError && (
-        <p role="alert" className="rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger-strong">
-          {meError}
-        </p>
-      )}
-
-      {noHouse && (
-        <div className="flex items-start gap-3 rounded-xl bg-info/15 p-4 text-sm text-info">
-          <Info className="mt-0.5 size-5 shrink-0" />
-          บัญชีของคุณยังไม่ได้เชื่อมกับบ้าน กรุณาติดต่อผู้ดูแลระบบเพื่อจับคู่บ้านและห้องน้ำที่ต้องการติดตาม
-        </div>
-      )}
-
-      <div className="grid gap-5 xl:grid-cols-12">
-        <GreetingTile
-          className="xl:col-span-7"
-          name={firstName}
-          alert={todayCount > 0}
-          status={status}
-        />
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:col-span-5 xl:grid-cols-1">
-          <StatTile
-            label={
-              me && me.bathroomCount > 0
-                ? `ห้องน้ำที่ติดตาม (จาก ${me.bathroomCount} ห้องในบ้าน)`
-                : 'ห้องน้ำที่ติดตาม'
+    <>
+      <Notice notice={notice} onClose={closeNotice} />
+      <div className="hub-dash">
+        <div className="hub-left">
+          <HubHero
+            name={userName || 'คุณ'}
+            note={me?.house?.name}
+            status={status}
+            statusNote="เฝ้าระวังตลอด 24 ชั่วโมง"
+            tone={todayCount > 0 ? 'bad' : todayFalls.loading || todayFalls.error ? 'wait' : 'ok'}
+            alert={tone === 'recent'}
+            room={room}
+            onStep={rooms.length > 1 ? stepRoom : undefined}
+            chips={
+              room && (
+                <>
+                  <HeroChip
+                    icon={tone === 'calm' ? ShieldCheck : AlertTriangle}
+                    tone={TONES[tone].status}
+                  >
+                    {TONES[tone].label}
+                  </HeroChip>
+                  {me?.house && <HeroChip icon={Building2}>{me.house.name}</HeroChip>}
+                  <HeroChip icon={Clock}>ล้มล่าสุด {lastFall(room.lastFallAt)}</HeroChip>
+                </>
+              )
             }
-            value={me ? me.watches.length : undefined}
-            unit="ห้อง"
-            icon={ShowerHead}
-            tone="bg-accent/15 text-accent-strong"
-          >
-            {me && me.watches.length > 0 && (
-              <Link
-                href="/home/alerts"
-                className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-accent-strong hover:underline"
-              >
-                <Bell className="size-3.5" />
-                เปิดแจ้งเตือน {alertsOn} ห้อง
+          />
+
+          <RoomTable
+            title="ห้องน้ำที่ติดตาม"
+            count={
+              me
+                ? `${me.watches.length} ห้อง${
+                    me.bathroomCount > me.watches.length ? ` จาก ${me.bathroomCount} ห้องในบ้าน` : ''
+                  }`
+                : undefined
+            }
+            tools={
+              <Link href="/home/alerts" className="sedap-btn-outline h-10">
+                ตั้งค่า
               </Link>
-            )}
-          </StatTile>
-          <StatTile
-            label="สมาชิกในบ้านเดียวกัน"
-            value={me ? me.members.length : undefined}
-            unit="คน"
-            icon={Users}
-            tone="bg-primary/15 text-primary-strong"
-          >
-            {me && me.members.length > 0 && (
-              <p className="mt-1 truncate text-xs text-ink-subtle">
-                {me.members.map((m) => m.fullName).join(', ')}
-              </p>
-            )}
-          </StatTile>
+            }
+            headers={['ล้มล่าสุด', `ใน ${matrixDays} วัน`]}
+            actionHeader="อีเมลเตือน"
+            rows={
+              me
+                ? rooms.map((b) => ({
+                    id: b.id,
+                    name: b.name,
+                    sub: me.house?.name ?? '',
+                    tone: toneOf(b, now),
+                    cells: [lastFall(b.lastFallAt), `${b.fallsInPeriod} ครั้ง`],
+                    action: (
+                      <Switch
+                        on={b.watch.alertsEnabled}
+                        label={`แจ้งเตือนทางอีเมล ${b.name}`}
+                        disabled={saving.has(b.id)}
+                        onClick={() => toggle(b.watch)}
+                      />
+                    ),
+                  }))
+                : undefined
+            }
+            empty="คุณยังไม่ได้ติดตามห้องน้ำใด กรุณาติดต่อผู้ดูแลระบบเพื่อจับคู่ห้องน้ำ"
+            selectedId={room?.id ?? null}
+            onSelect={setSelectedId}
+          />
         </div>
+
+        <aside className="hub-right stagger" aria-label="ภาพรวมบ้านและการช่วยเหลือ">
+          <CalmCard
+            house={me?.house?.name}
+            lastFallAt={matrix?.lastFallAt}
+            now={now}
+            days={matrixDays}
+            total={matrix?.total}
+          />
+          <FallsSpark
+            title="การล้มในบ้าน"
+            series={series || undefined}
+            days={trendDays}
+            onDays={setTrendDays}
+          />
+          {me && me.members.length > 0 && (
+            <SideCard title="สมาชิกในบ้าน" note={`${me.members.length} คน`}>
+              <ul className="max-h-44 space-y-2 overflow-y-auto">
+                {me.members.map((m) => (
+                  <li key={m.id} className="flex items-center gap-3">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-subtle text-sm font-semibold text-accent-strong">
+                      {m.fullName.slice(0, 1).toUpperCase()}
+                    </span>
+                    <span className="min-w-0 leading-tight">
+                      <span className="block truncate text-sm font-medium text-ink">
+                        {m.fullName}
+                      </span>
+                      <span className="block truncate text-[13px] text-ink-subtle">
+                        {m.username}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </SideCard>
+          )}
+          <div className="sedap-card hub-sos">
+            <a href="tel:1669" aria-label="โทร 1669 แพทย์ฉุกเฉิน" title="โทร 1669">
+              <Phone className="size-6" />
+            </a>
+            <Link href="/home/first-aid">
+              <span>
+                <b>พบคนล้ม โทร 1669</b>
+                <em>ดูวิธีช่วยเหลือทีละขั้น</em>
+              </span>
+              <ChevronRight className="size-[18px]" />
+            </Link>
+          </div>
+          <SoundCard />
+        </aside>
       </div>
 
-      {!noHouse && (
-        <section className="sedap-card">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="flex items-center gap-2 font-brand text-base font-bold text-ink">
-                <Grid3x3 className="size-[18px] text-ink-subtle" />
-                การล้มตามวันและช่วงเวลา
-              </h2>
-              <p className="mt-0.5 text-sm text-ink-subtle">
-                ย้อนหลัง {matrixDays} วัน รวม{' '}
-                <span className="font-semibold text-ink">{matrix?.total ?? '—'}</span> ครั้ง
-              </p>
-            </div>
-            <PeriodSwitch value={matrixDays} options={MATRIX_DAYS} onChange={changeMatrixDays} />
-          </div>
-          {matrixError ? (
-            <p
-              role="alert"
-              className="rounded-xl bg-danger/15 px-4 py-3 text-sm text-danger-strong"
-            >
-              {matrixError}
-            </p>
-          ) : matrix ? (
-            <FallMatrix matrix={matrix.matrix} onSelect={pickCell} selected={cell} />
-          ) : (
-            <div className="h-64 animate-pulse rounded-2xl bg-subtle" />
-          )}
-        </section>
-      )}
-
-      <section ref={tableRef} className="sedap-card scroll-mt-24 p-0">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4 sm:px-6">
-          <h2 className="flex items-center gap-2 font-brand text-base font-bold text-ink">
-            <History className="size-[18px] text-ink-subtle" />
-            การล้มล่าสุดในบ้านของคุณ
-          </h2>
-          {cell && (
-            <span className="inline-flex items-center gap-2 rounded-full bg-danger/10 py-1 pl-3 pr-1 text-sm font-medium text-danger-strong">
-              <Clock className="size-4" />
-              เฉพาะ{cellLabel(cell)}
-              <button
-                type="button"
-                onClick={() => {
-                  setCell(null)
-                  setPage(1)
-                }}
-                className="grid size-6 place-items-center rounded-full hover:bg-danger/15"
-                title="แสดงทั้งหมด"
-                aria-label="แสดงทั้งหมด"
-              >
-                <X className="size-3.5" />
-              </button>
-            </span>
-          )}
+      <div className="hub-more">
+        <div className="hub-pair">
+          <Card
+            title="จำนวนการล้มรายวัน"
+            sub={series ? trendText(series, trendDays) : matrixError || 'กำลังโหลด…'}
+            tools={
+              <PeriodSwitch
+                value={trendDays}
+                options={MATRIX_DAYS}
+                onChange={setTrendDays}
+                label="ช่วงเวลาของกราฟรายวัน"
+              />
+            }
+          >
+            {series ? (
+              <FallsPerDayChart series={series.slice(-trendDays)} />
+            ) : (
+              !matrixError && <div className="h-64 animate-pulse rounded-xl bg-subtle" />
+            )}
+          </Card>
+          <Card
+            title="การล้มตามวันและช่วงเวลา"
+            sub={matrixError || `รวม ${matrix?.total ?? '–'} ครั้ง กดช่องเพื่อดูเหตุการณ์ในช่วงนั้น`}
+            tools={
+              <PeriodSwitch
+                value={matrixDays}
+                options={MATRIX_DAYS}
+                onChange={changeMatrixDays}
+                label="ช่วงเวลาของตารางวันและเวลา"
+              />
+            }
+          >
+            {matrix ? (
+              <FallMatrix matrix={matrix.matrix} onSelect={pickCell} selected={cell} />
+            ) : (
+              !matrixError && <div className="h-64 animate-pulse rounded-xl bg-subtle" />
+            )}
+          </Card>
         </div>
-        <FallTable
-          items={falls.data.items}
-          loading={falls.loading}
-          error={falls.error}
-          emptyText={cell ? 'ไม่พบเหตุการณ์ในช่วงนี้' : 'ยังไม่มีเหตุการณ์การล้มในบ้านของคุณ'}
-          showHouse={false}
-          newIds={newIds}
-        />
-        <Pagination
-          page={page}
-          pageSize={PAGE_SIZE}
-          total={falls.data.total}
-          unit="เหตุการณ์"
-          disabled={falls.loading}
-          onPage={setPage}
-        />
-      </section>
-    </div>
+
+        <Card
+          ref={tableRef}
+          className="scroll-mt-24"
+          title="การล้มล่าสุดในบ้าน"
+          tools={
+            cell && (
+              <span className="hub-filter">
+                เฉพาะ{cellLabel(cell)}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCell(null)
+                    setPage(1)
+                  }}
+                  title="แสดงทั้งหมด"
+                  aria-label="แสดงทั้งหมด"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </span>
+            )
+          }
+        >
+          <FallTable
+            items={falls.data.items}
+            loading={falls.loading}
+            error={falls.error}
+            emptyText={cell ? 'ไม่พบเหตุการณ์ในช่วงนี้' : 'ยังไม่มีเหตุการณ์การล้มในบ้านของคุณ'}
+            showHouse={false}
+            newIds={newIds}
+          />
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={falls.data.total}
+            unit="เหตุการณ์"
+            disabled={falls.loading}
+            onPage={setPage}
+          />
+        </Card>
+      </div>
+    </>
   )
 }
 
 /**
- * GET /api/me/stats/falls: the matrix of the user's house. Only the newest request
+ * How many days since the last fall in the house
+ * @param {{
+ *   house?: string,
+ *   lastFallAt: string | null | undefined,
+ *   now: Date,
+ *   days: number,
+ *   total: number | undefined,
+ * }} props  lastFallAt: undefined = loading, null = never
+ */
+function CalmCard({ house, lastFallAt, now, days, total }) {
+  const calm = lastFallAt ? daysBetween(lastFallAt, now) : null
+  return (
+    <SideCard title="ไม่พบการล้มมาแล้ว" note={house}>
+      <Dial
+        value={lastFallAt === undefined ? undefined : calm}
+        unit="วัน"
+        note={
+          lastFallAt === undefined
+            ? 'กำลังโหลด…'
+            : calm === null
+              ? 'ยังไม่เคยพบการล้ม'
+              : calm === 0
+                ? 'พบการล้มวันนี้'
+                : 'นับจากครั้งล่าสุด'
+        }
+        part={lastFallAt === null ? 1 : (calm ?? 0) / CALM_DAYS}
+        late={calm === 0}
+      />
+      <div className="grid grid-cols-2 gap-2">
+        <SideTile
+          icon={History}
+          title={lastFallAt ? formatDate(lastFallAt) : lastFallAt === null ? 'ไม่เคย' : '–'}
+          note="ล้มล่าสุด"
+        />
+        <SideTile icon={CalendarDays} title={`${total ?? '–'} ครั้ง`} note={`ใน ${days} วัน`} />
+      </div>
+    </SideCard>
+  )
+}
+
+/** The alarm sound of this device; volume and repeat are on /home/alerts */
+function SoundCard() {
+  const { soundOn, toggleSound, soundPrefs, changeSoundPrefs, testSound } = useFallAlerts()
+  return (
+    <SideCard
+      title="เสียงเตือน"
+      note={soundOn ? `ความดัง ${soundPrefs.volume}%` : 'ปิดอยู่'}
+      right={<Switch on={soundOn} label="เสียงเตือนเมื่อพบการล้ม" onClick={toggleSound} />}
+    >
+      <div className="grid grid-cols-3 gap-2" role="group" aria-label="เลือกเสียงเตือน">
+        {ALARM_TONES.map((t) => {
+          const on = soundPrefs.tone === t.value
+          return (
+            <SideTile
+              key={t.value}
+              icon={TONE_ICONS[t.value] ?? BellRing}
+              title={t.label}
+              hint={t.hint}
+              on={on && soundOn}
+              pressed={on}
+              disabled={!soundOn}
+              onClick={() => {
+                changeSoundPrefs({ tone: t.value })
+                testSound()
+              }}
+            />
+          )
+        })}
+      </div>
+    </SideCard>
+  )
+}
+
+/**
+ * @typedef {object} MyStats
+ * @property {number} days
+ * @property {string} from first Bangkok day of the period
+ * @property {number[][]} matrix
+ * @property {number} total
+ * @property {{ day: string, count: number }[]} series falls per day, oldest first
+ * @property {{ day: string, count: number }[]} earlier the 30 days before those
+ * @property {string | null} lastFallAt newest fall in the house, ever
+ * @property {{ id: number, lastFallAt: string | null, fallsInPeriod: number }[]} bathrooms
+ */
+
+/**
+ * GET /api/me/stats/falls: the falls of the user's house. Only the newest request
  * may set state.
  * @param {number} days
  */
 function useMyMatrix(days) {
-  const [stats, setStats] = useState(
-    /** @type {{ days: number, from: string, matrix: number[][], total: number } | null} */ (null)
-  )
+  const [stats, setStats] = useState(/** @type {MyStats | null} */ (null))
   const [error, setError] = useState('')
   const requestId = useRef(0)
 

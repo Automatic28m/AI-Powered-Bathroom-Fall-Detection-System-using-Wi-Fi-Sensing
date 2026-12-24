@@ -221,11 +221,11 @@ export default function BathroomFormModal({ state, houses, onClose, onSaved, onE
         </div>
 
         <fieldset className="space-y-4 rounded-xl border border-line p-4">
-          <legend className="px-1 text-xs font-semibold text-ink-muted">
+          <legend className="px-1 text-sm font-medium text-ink">
             {editing ? 'อัปโหลด baseline ใหม่ (ไม่บังคับ)' : 'Baseline (ไม่บังคับ อัปโหลดภายหลังได้)'}
           </legend>
           {editing && (
-            <p className="text-xs text-ink-subtle">
+            <p className="text-[13.5px] text-ink-subtle">
               {editing.currentBaseline
                 ? `baseline ปัจจุบันบันทึกเมื่อ ${formatDateTime(editing.currentBaseline.recordedAt)}`
                 : 'ห้องนี้ยังไม่มี baseline'}
@@ -242,7 +242,7 @@ export default function BathroomFormModal({ state, houses, onClose, onSaved, onE
               name="baseline"
               type="file"
               accept=".npy"
-              className="block w-full text-sm text-ink-muted file:mr-4 file:rounded-[10px] file:border-0 file:bg-primary/15 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-primary-strong hover:file:bg-primary/25"
+              className="block w-full text-sm text-ink-muted file:mr-4 file:rounded-[10px] file:border-0 file:bg-subtle file:px-4 file:py-2 file:text-sm file:font-semibold file:text-ink hover:file:bg-line"
               aria-invalid={Boolean(fieldErrors.baseline)}
             />
           </Field>
@@ -267,7 +267,7 @@ export default function BathroomFormModal({ state, houses, onClose, onSaved, onE
           <button type="button" className="sedap-btn-outline" onClick={close} disabled={pending}>
             ยกเลิก
           </button>
-          <button type="submit" className="sedap-btn-primary h-11" disabled={pending}>
+          <button type="submit" className="sedap-btn-primary" disabled={pending}>
             {pending ? 'กำลังบันทึก…' : 'บันทึก'}
           </button>
         </div>

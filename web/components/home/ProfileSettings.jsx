@@ -4,9 +4,11 @@
 // their password. The username can't change. On a phone this is also where you log out.
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { KeyRound, LogOut, UserRound } from 'lucide-react'
+import { LogOut } from 'lucide-react'
 import Field from '@/components/Field'
+import Card from '@/components/hub/Card'
 import Notice, { FormError, useNotice } from '@/components/Notice'
+import PageHeader from '@/components/PageHeader'
 import { apiRequest, fieldErrorsOf } from '@/lib/client-api'
 import { useSignOut } from '@/lib/use-sign-out'
 
@@ -31,21 +33,14 @@ export default function ProfileSettings() {
   }, [])
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="font-brand text-2xl font-bold text-ink sm:text-3xl">บัญชีของฉัน</h1>
-        <p className="mt-1 text-sm text-ink-subtle">แก้ไขข้อมูลส่วนตัวและเปลี่ยนรหัสผ่าน</p>
-      </div>
+    <div className="hub-sheet">
+      <PageHeader title="บัญชีของฉัน" subtitle="แก้ไขข้อมูลส่วนตัวและเปลี่ยนรหัสผ่าน" />
 
       <Notice notice={notice} onClose={closeNotice} />
       <FormError message={error} />
 
-      <div className="grid items-start gap-5 xl:grid-cols-2">
-        <section className="sedap-card">
-          <h2 className="mb-5 flex items-center gap-2 font-brand text-base font-bold text-ink">
-            <UserRound className="size-[18px] text-ink-subtle" />
-            ข้อมูลส่วนตัว
-          </h2>
+      <div className="hub-pair !items-start">
+        <Card title="ข้อมูลส่วนตัว">
           {profile ? (
             <ProfileForm
               profile={profile}
@@ -57,18 +52,14 @@ export default function ProfileSettings() {
           ) : (
             !error && <div className="h-80 animate-pulse rounded-2xl bg-subtle" />
           )}
-        </section>
+        </Card>
 
-        <section className="sedap-card">
-          <h2 className="mb-5 flex items-center gap-2 font-brand text-base font-bold text-ink">
-            <KeyRound className="size-[18px] text-ink-subtle" />
-            เปลี่ยนรหัสผ่าน
-          </h2>
+        <Card title="เปลี่ยนรหัสผ่าน">
           <PasswordForm
             username={profile?.username ?? ''}
             onSaved={() => flash('เปลี่ยนรหัสผ่านแล้ว อุปกรณ์อื่นถูกออกจากระบบ')}
           />
-        </section>
+        </Card>
       </div>
 
       <button
@@ -122,7 +113,7 @@ function ProfileForm({ profile, onSaved }) {
           id="pf-username"
           value={profile.username}
           readOnly
-          className="sedap-input bg-subtle text-ink-subtle"
+          className="sedap-input opacity-65"
         />
       </Field>
       <Field id="pf-fullName" label="ชื่อ-นามสกุล" error={errors.fullName}>
@@ -243,7 +234,7 @@ function PasswordForm({ username, onSaved }) {
           />
         </Field>
       ))}
-      <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-sm text-ink-muted">
+      <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-ink-muted">
         <input
           type="checkbox"
           checked={show}

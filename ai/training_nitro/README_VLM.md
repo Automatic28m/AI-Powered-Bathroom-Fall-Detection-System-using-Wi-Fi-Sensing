@@ -39,6 +39,7 @@ Run ids are proposals; check them against the AI_Runs tab before use.
 ## Not verified yet
 
 Written without a GPU or the `transformers` package on the development machine. The data and metric parts are
-tested (`pytest tests/test_vlm_data.py`, 9 tests) and the pre-flight passes on the real dataset (274/60/60 takes,
-1,083 training windows per epoch, 294 long-normal windows). The model part (`Scorer`, LoRA target names for
+tested (`pytest tests/test_vlm_data.py`, 9 tests) and the pre-flight passed on DS-004 (274/60/60 takes,
+1,083 training windows per epoch, 294 long-normal windows). It now expects DS-005 (364/60/60 takes, 1,434
+windows), see `RUNBOOK_DS005.md`. The model part (`Scorer`, LoRA target names for
 Qwen3.5, chat template, memory use) is untested: the pilot in step 3 is the first real check.

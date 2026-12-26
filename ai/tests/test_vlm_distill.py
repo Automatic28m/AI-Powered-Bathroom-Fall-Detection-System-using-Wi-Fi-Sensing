@@ -104,7 +104,7 @@ def chain(data, monkeypatch, tmp_path):
 
 
 def stage_1(chain, quality):
-    folder = chain.root / "A1_112px_s42"
+    folder = chain.root / "A1_112px_s42_DS-005"
     folder.mkdir()
     d = base.scores(quality)
     info = {"minutes": 1.0, "peak_vram_gb": 2.0, "ms_per_window": 200.0}
@@ -227,8 +227,8 @@ def test_whole_chain_from_the_command_line(chain, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "DISTILL SMOKE OK" in out
     assert "fold 2: already done" in out
-    assert "A1_112px_s42_kd: finished folds [0, 1, 2], checkpoints []" in out
-    folder = chain.root / "A1_112px_s42_kd"
+    assert "A1_112px_s42_DS-005_kd: finished folds [0, 1, 2], checkpoints []" in out
+    folder = chain.root / "A1_112px_s42_DS-005_kd"
     info = json.loads((folder / "fold0.json").read_text())
     assert info["extra"]["distill"] == vd.DISTILL
     student = pd.read_csv(folder / "fold0.csv")
@@ -239,7 +239,7 @@ def test_whole_chain_from_the_command_line(chain, monkeypatch, capsys):
     )
     vlm_cv.write_report(chain.root)
     text = (chain.root / "report.md").read_text(encoding="utf-8")
-    assert "| TEACHER |" in text and "A1_112px_s42_kd -> TEACHER" in text
+    assert "| TEACHER |" in text and "A1_112px_s42_DS-005_kd -> TEACHER" in text
 
 
 def test_students_need_an_arm():

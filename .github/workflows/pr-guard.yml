@@ -1,0 +1,56 @@
+# Blocks a PR that carries keys, private data or commits of unknown authors.
+# Rules: tools/pr-guard/README.md. Uses pull_request, never pull_request_target: a PR from outside
+# must not run with write access. Values that are found are never printed, the log is public.
+name: PR guard
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+concurrency:
+  group: pr-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Keys, private data and authors
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Test the guard itself
+        run: python -m unittest discover -s tools/pr-guard/tests -v
+
+      # Commits that are already in develop are not checked again in a PR from develop to main.
+      - name: Authors, messages, files and private data
+        if: always()
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: python tools/pr-guard/pr_guard.py "$HEAD_SHA" --not "$BASE_SHA" origin/develop
+
+      - name: Keys and tokens (Gitleaks)
+        if: always()
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact \
+            --log-opts="$HEAD_SHA --not $BASE_SHA origin/develop" .

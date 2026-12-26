@@ -1,0 +1,32 @@
+#!/bin/sh
+# Runs pr_guard.py, and Gitleaks if it is installed, on the commits that are about to be pushed.
+# Installed by: python tools/pr-guard/pr_guard.py --install
+root=$(git rev-parse --show-toplevel)
+guard="$root/tools/pr-guard/pr_guard.py"
+# Branches older than the guard do not have the file: use the copy made by --install.
+[ -f "$guard" ] || guard="$(git rev-parse --git-path hooks)/pr-guard/pr_guard.py"
+
+python=""
+for name in python3 python py; do
+  if "$name" -c "import sys; sys.exit(sys.version_info < (3, 9))" >/dev/null 2>&1; then
+    python=$name
+    break
+  fi
+done
+if [ -z "$python" ]; then
+  echo "pre-push: Python 3.9 or newer was not found, push stopped" >&2
+  exit 1
+fi
+
+status=0
+while read -r _ local_sha _ _; do
+  case "$local_sha" in *[!0]*) ;; *) continue ;; esac # a deleted branch
+  "$python" "$guard" "$local_sha" --not --remotes || status=1
+  if command -v gitleaks >/dev/null 2>&1; then
+    gitleaks git --no-banner --redact --log-opts="$local_sha --not --remotes" "$root" || status=1
+  else
+    echo "pre-push: gitleaks is not installed, keys are checked by GitHub only" >&2
+  fi
+done
+[ "$status" -eq 0 ] || echo "pre-push: push stopped, nothing was sent" >&2
+exit "$status"

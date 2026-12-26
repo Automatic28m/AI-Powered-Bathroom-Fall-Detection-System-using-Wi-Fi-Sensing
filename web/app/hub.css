@@ -706,7 +706,6 @@ html:not(.dark) .hub-stage-fade::after {
   font-weight: 500;
   line-height: 1.3;
   text-overflow: ellipsis;
-  letter-spacing: -0.01em;
 }
 .hub-room h2 {
   margin-bottom: 0.625rem;
@@ -1167,7 +1166,6 @@ button.hub-mx-cell[aria-pressed='true'] {
   font-size: 1.8125rem;
   font-weight: 500;
   line-height: 1.25;
-  letter-spacing: -0.01em;
 }
 .hub-ph p {
   margin-top: 0.25rem;

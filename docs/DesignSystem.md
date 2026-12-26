@@ -106,7 +106,8 @@ fills (dots, chart bars, switches).
 
 Font stack (`font-sans` and `font-brand`): `'Figtree', 'IBM Plex Sans Thai', system-ui, sans-serif`.
 Figtree has no Thai letters, so Thai text falls through to IBM Plex Sans Thai. Both are loaded in
-`app/layout.js` with `next/font/google`. Headings use `font-brand` with slightly tight tracking.
+`app/layout.js` with `next/font/google`. Headings use `font-brand`.
+Never set a negative `letter-spacing` on Thai text: it pulls tone marks off their letters.
 
 | Role       | Size                                  | Usage                                  |
 | ---------- | ------------------------------------- | -------------------------------------- |

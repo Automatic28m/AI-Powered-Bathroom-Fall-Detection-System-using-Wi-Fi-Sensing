@@ -56,7 +56,8 @@ import { MATRIX_DAYS } from '@/lib/validators/fall-event'
 import { useList } from '@/lib/use-list'
 import { useNow } from '@/lib/use-now'
 
-const LATEST_PAGE_SIZE = 8
+// The project scope asks for at least the latest 10 falls (WA-16)
+const LATEST_PAGE_SIZE = 10
 // Bathrooms in the dashboard table; the rest are on /admin/bathrooms
 const ROOMS_SHOWN = 8
 

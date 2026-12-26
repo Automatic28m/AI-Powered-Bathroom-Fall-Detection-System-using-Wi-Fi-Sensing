@@ -97,12 +97,6 @@
     font-feature-settings: 'ss01';
   }
 
-  h1,
-  h2,
-  h3 {
-    letter-spacing: -0.015em;
-  }
-
   ::selection {
     background: rgb(var(--c-accent) / 0.25);
   }
@@ -437,6 +431,13 @@
     justify-self: end;
   }
 }
+/* No letter-spacing on Thai text: it pulls tone marks off their letters ("น้ำ"). A line that
+   is cut off keeps the marks above and below it. */
+.truncate {
+  overflow: visible;
+  overflow-x: clip;
+}
+
 /* Room for two fields side by side, but not for the whole table (tablet) */
 @container (min-width: 560px) and (max-width: 800px) {
   .card-table:not(.fall-cards) tbody tr:has(td[data-label]) {

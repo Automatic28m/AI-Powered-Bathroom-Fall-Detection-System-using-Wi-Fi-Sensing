@@ -48,7 +48,8 @@ import { useMyHouse } from '@/lib/use-my-house'
 import { useNow } from '@/lib/use-now'
 import { MATRIX_DAYS } from '@/lib/validators/fall-event'
 
-const PAGE_SIZE = 8
+// The project scope asks for at least the latest 10 falls (WU-2)
+const PAGE_SIZE = 10
 
 const TONE_ICONS = { beep: Volume2, siren: Siren, chime: Bell }
 // The dial is full after this many days without a fall
@@ -250,8 +251,12 @@ export default function UserHome({ userName = '' }) {
             days={trendDays}
             onDays={setTrendDays}
           />
-          {me && me.members.length > 0 && (
+          {/* The number of relatives is in the project scope (WU-2), so 0 is shown too */}
+          {me && (
             <SideCard title="สมาชิกในบ้าน" note={`${me.members.length} คน`}>
+              {me.members.length === 0 && (
+                <p className="text-sm text-ink-subtle">ยังไม่มีญาติคนอื่นผูกกับบ้านนี้</p>
+              )}
               <ul className="max-h-44 space-y-2 overflow-y-auto">
                 {me.members.map((m) => (
                   <li key={m.id} className="flex items-center gap-3">

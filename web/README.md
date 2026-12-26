@@ -67,7 +67,7 @@ Tailwind CSS (light/dark theme, [`DesignSystem.md`](../docs/DesignSystem.md)) ·
 | `components/` | UI; `falls/` holds the SSE provider, alert banner, dashboard, bathroom status cards and heatmap modal |
 | `lib/`        | Auth, session, API helpers, audit, validators (zod), fall stream, alert sound/notifications           |
 | `prisma/`     | `schema.prisma`, migrations, seeds and test-data scripts                                              |
-| `tests/`      | `e2e.mjs`, the end-to-end test (`npm run test:e2e`)                                                   |
+| `tests/`      | `e2e.mjs` (`npm run test:e2e`, APIs) and `screen.mjs` (`npm run test:screen`, what the pages show)    |
 
 ## How to run
 
@@ -104,6 +104,8 @@ With `ALLOW_FALL_SIMULATION=1` the admin dashboard has a button that does the sa
 (`model_version = 'simulated'`), and removes those rows again. To the rest of the system such a fall is real: if
 `python -m service.alerts watch` is running, the watchers get real emails, and a real fall in the same bathroom within
 the next 60 s (`ALERT_COOLDOWN_S`) sends no email. Keep it off on the real server, except for a demo, and remove the simulated falls before turning it off.
+
+**Screen test:** `npm run test:screen` opens the pages in Edge or Chrome and checks that the items of the project scope are shown. Run it before the end-to-end test, which locks login for a minute. CI does not run it yet.
 
 **End-to-end test:** with the app running and the test accounts seeded, `npm run test:e2e` runs 158 checks
 (WU-1 to WU-4, WA-1 to WA-17, fall reviews, own profile and password, account editing, export, demo button, roles, SSE, security) and removes everything it creates. It waits up to a minute when it reaches the login limit, and locks login for a minute at the end.

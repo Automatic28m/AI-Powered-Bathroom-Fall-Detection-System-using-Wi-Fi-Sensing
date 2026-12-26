@@ -10,7 +10,7 @@ import Pagination from '@/components/Pagination'
 import SearchInput from '@/components/SearchInput'
 import TableStates from '@/components/TableStates'
 import { useHouseOptions } from '@/components/houses/useHouseOptions'
-import { formatDate } from '@/lib/format'
+import { formatDate, formatDateTime } from '@/lib/format'
 import { useDebouncedSearch, useList } from '@/lib/use-list'
 import BathroomFormModal from './BathroomFormModal'
 import CalibrationBadge from './CalibrationBadge'
@@ -110,7 +110,7 @@ export default function BathroomsManager() {
                 <th>ปรับเทียบล่าสุด</th>
                 <th>การปรับเทียบ</th>
                 <th>ผู้ติดตาม</th>
-                <th>วันที่เพิ่ม</th>
+                <th>วันเวลาที่เพิ่ม</th>
                 <th>จัดการ</th>
               </tr>
             </thead>
@@ -149,9 +149,7 @@ export default function BathroomsManager() {
                   <td data-label="ผู้ติดตาม" className="text-center text-ink">
                     {b.watcherCount}
                   </td>
-                  <td data-label="วันที่เพิ่ม" className="whitespace-nowrap">
-                    {formatDate(b.createdAt)}
-                  </td>
+                  <td data-label="วันเวลาที่เพิ่ม">{formatDateTime(b.createdAt)}</td>
                   <td className="whitespace-nowrap">
                     <button
                       type="button"

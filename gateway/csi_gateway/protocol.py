@@ -216,3 +216,20 @@ def parse_info_mac(line: str) -> bytes | None:
     if not match:
         return None
     return bytes.fromhex(match.group(1).replace(":", ""))
+
+
+_REMOTE_CMD_RE = re.compile(r"^(CAL_GAIN(?: (?:[0-9]|10))?|GAIN_AUTO)$")
+
+
+def parse_remote_command(data: bytes) -> bytes | None:
+    """Extract a whitelisted Rx serial command from a 'CMD:<cmd>' UDP datagram."""
+    try:
+        text = data.decode("ascii").strip()
+    except UnicodeDecodeError:
+        return None
+    if not text.startswith("CMD:"):
+        return None
+    cmd = text[4:].strip()
+    if not _REMOTE_CMD_RE.match(cmd):
+        return None
+    return (cmd + "\n").encode("ascii")

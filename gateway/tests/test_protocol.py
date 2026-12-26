@@ -13,6 +13,7 @@ from csi_gateway.protocol import (
     encode_serial_frame,
     encode_udp_packet,
     parse_info_mac,
+    parse_remote_command,
 )
 
 
@@ -83,6 +84,16 @@ def test_parse_info_mac() -> None:
     )
     assert parse_info_mac(line) == bytes.fromhex("90e5b1d0ba98")
     assert parse_info_mac("# streaming") is None
+
+
+def test_parse_remote_command_whitelist() -> None:
+    assert parse_remote_command(b"CMD:CAL_GAIN\n") == b"CAL_GAIN\n"
+    assert parse_remote_command(b"CMD:CAL_GAIN 2\n") == b"CAL_GAIN 2\n"
+    assert parse_remote_command(b"CMD:GAIN_AUTO\n") == b"GAIN_AUTO\n"
+    assert parse_remote_command(b"CMD:PAIR\n") is None
+    assert parse_remote_command(b"CMD:CAL_GAIN 15\n") is None
+    assert parse_remote_command(b"CAL_GAIN\n") is None
+    assert parse_remote_command(b"\xff\xfe") is None
 
 
 def test_protocol_has_no_top_level_serial_import() -> None:

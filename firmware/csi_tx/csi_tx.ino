@@ -27,6 +27,11 @@
 #include <WiFi.h>
 #include <WiFiUdp.h>
 #include <esp_wifi.h>
+#include <esp_wifi_default.h>
+#include <esp_netif.h>
+#include <esp_private/wifi.h>
+#include <esp_timer.h>
+#include <lwip/sockets.h>
 #include <Preferences.h>
 #include <atomic>
 
@@ -47,7 +52,6 @@
 
 static const uint32_t PERIOD_US = 1000000UL / TARGET_HZ;
 
-static WiFiUDP udp_ping;
 static WiFiUDP udp_hello;
 
 static char      ap_ssid[20];
@@ -55,10 +59,15 @@ static uint8_t   ap_mac[6];
 static IPAddress rx_addr;
 static uint8_t   cur_channel = DEFAULT_CHANNEL;
 static Preferences prefs;
-static bool      have_rx = false;
+static std::atomic<bool>     have_rx{false};
+static std::atomic<bool>     scanning{false};
+static std::atomic<uint32_t> rx_ip_u32{0};
 
-static uint32_t sent_ok = 0, sent_fail = 0, hello_rx = 0;
-static uint32_t next_due_us = 0, t_stat_ms = 0, uptime_s = 0;
+static std::atomic<uint32_t> sent_ok{0}, sent_fail{0};
+static uint32_t hello_rx = 0, t_stat_ms = 0, uptime_s = 0;
+static TaskHandle_t       ping_task_handle = NULL;
+static esp_timer_handle_t ping_timer = NULL;
+static int                ping_sock = -1;
 
 static void print_info() {
   Serial.printf("#INFO,fw=csi_tx,tx_mac=%02x:%02x:%02x:%02x:%02x:%02x,ssid=%s,ch=%d,hz=%d\n",
@@ -96,10 +105,40 @@ static void start_ap(uint8_t ch) {
   Serial.printf("# force tx rate MCS0_LGI -> %s\n", r == ESP_OK ? "ok" : "FAILED");
   if (r != ESP_OK) Serial.println("# WARNING: rate not forced, CSI may not be generated");
 
-  udp_ping.stop();
   udp_hello.stop();
-  udp_ping.begin(PING_PORT);
   udp_hello.begin(HELLO_PORT);
+}
+
+static void ping_timer_cb(void *arg) {
+  (void)arg;
+  if (ping_task_handle) xTaskNotifyGive(ping_task_handle);
+}
+
+static void ping_task(void *arg) {
+  (void)arg;
+  static const char payload[8] = {'C', 'S', 'I', '_', 'P', 'I', 'N', 'G'};
+  struct sockaddr_in dest = {};
+  dest.sin_family = AF_INET;
+  dest.sin_port   = htons(PING_PORT);
+
+  for (;;) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    if (!have_rx.load(std::memory_order_acquire) || scanning.load(std::memory_order_acquire)) {
+      continue;
+    }
+    if (ping_sock < 0) {
+      ping_sock = lwip_socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+      if (ping_sock < 0) {
+        sent_fail++;
+        continue;
+      }
+    }
+    dest.sin_addr.s_addr = rx_ip_u32.load(std::memory_order_relaxed);
+    int r = lwip_sendto(ping_sock, payload, sizeof(payload), MSG_DONTWAIT,
+                        (struct sockaddr *)&dest, sizeof(dest));
+    if (r == (int)sizeof(payload)) sent_ok++;
+    else sent_fail++;
+  }
 }
 
 // ------------------------------------------------------------------ status LED
@@ -179,7 +218,14 @@ static uint8_t scan_quietest() {
 
   Serial.printf("# SCAN: listening %d ms per channel\n", SCAN_LISTEN_MS);
   led_set(LED_PURPLE);
-  have_rx = false;
+  scanning = true;
+  have_rx  = false;
+  esp_wifi_internal_set_fix_rate(WIFI_IF_AP, false, WIFI_PHY_RATE_MCS0_LGI);
+  vTaskDelay(pdMS_TO_TICKS(20));  // let ping_task finish any in-flight send before closing socket
+  if (ping_sock >= 0) {
+    lwip_close(ping_sock);
+    ping_sock = -1;
+  }
   WiFi.softAPdisconnect(false);   // keep the radio on: turning it off and back on logs "netstack cb reg failed"
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
@@ -207,6 +253,7 @@ static uint8_t scan_quietest() {
   uint8_t ch = CHANNELS[best];
   save_channel(ch);
   start_ap(ch);
+  scanning = false;
   Serial.printf("# SCAN: chose ch %d, saved\n", ch);
   print_info();
   blink_channel(ch);
@@ -264,7 +311,20 @@ void setup() {
   Serial.println();
   pinMode(BOOT_PIN, INPUT_PULLUP);
 
+  // Re-initialize Wi-Fi with TX A-MPDU disabled so esp_wifi_internal_set_fix_rate()
+  // can lock UDP data frames to MCS0 (prevents MCS6/7 <-> MCS5 +1 dB TX power steps).
   WiFi.mode(WIFI_AP);
+  esp_wifi_stop();
+  esp_wifi_deinit();
+  wifi_init_config_t wcfg = WIFI_INIT_CONFIG_DEFAULT();
+  wcfg.ampdu_tx_enable = 0;
+  esp_wifi_init(&wcfg);
+  esp_wifi_set_storage(WIFI_STORAGE_RAM);
+  esp_netif_t *ap_ni = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
+  if (ap_ni) esp_netif_attach_wifi_ap(ap_ni);
+  esp_wifi_set_default_wifi_ap_handlers();
+  esp_wifi_set_mode(WIFI_MODE_AP);
+  esp_wifi_start();
   esp_wifi_get_mac(WIFI_IF_AP, ap_mac);
   snprintf(ap_ssid, sizeof(ap_ssid), SSID_PREFIX "%02X%02X%02X", ap_mac[3], ap_mac[4], ap_mac[5]);
 
@@ -275,8 +335,15 @@ void setup() {
                 WiFi.softAPIP().toString().c_str());
   Serial.println("# STAT,uptime_s,sent/s,fail/s,sta,rx_ip");
 
-  t_stat_ms   = millis();
-  next_due_us = micros();
+  t_stat_ms = millis();
+
+  // Dedicated high-priority task woken by hardware esp_timer at exact 100 Hz
+  xTaskCreatePinnedToCore(ping_task, "csi_ping", 4096, NULL, 5, &ping_task_handle, 1);
+  esp_timer_create_args_t targs = {};
+  targs.callback = &ping_timer_cb;
+  targs.name     = "csi_ping_tmr";
+  esp_timer_create(&targs, &ping_timer);
+  esp_timer_start_periodic(ping_timer, PERIOD_US);
 }
 
 void loop() {
@@ -291,29 +358,15 @@ void loop() {
     int n = udp_hello.read(b, sizeof(b) - 1);
     b[n > 0 ? n : 0] = 0;
     IPAddress from = udp_hello.remoteIP();
-    if (!have_rx || from != rx_addr) {
+    if (!have_rx.load() || from != rx_addr) {
       rx_addr = from;
-      have_rx = true;
-      Serial.printf("# receiver found at %s\n", rx_addr.toString().c_str());
+      rx_ip_u32.store((uint32_t)from, std::memory_order_relaxed);
+      have_rx.store(true, std::memory_order_release);
+      esp_err_t fr = esp_wifi_internal_set_fix_rate(WIFI_IF_AP, true, WIFI_PHY_RATE_MCS0_LGI);
+      Serial.printf("# receiver found at %s (fix_rate MCS0 -> %s)\n",
+                    rx_addr.toString().c_str(), esp_err_to_name(fr));
     }
     hello_rx++;
-  }
-
-  // Fixed-rate ping; resync instead of bursting if we fall behind
-  uint32_t now_us = micros();
-  if ((int32_t)(now_us - next_due_us) >= 0) {
-    next_due_us += PERIOD_US;
-    if ((int32_t)(micros() - next_due_us) > (int32_t)PERIOD_US) {
-      next_due_us = micros() + PERIOD_US;
-    }
-    if (have_rx) {
-      if (udp_ping.beginPacket(rx_addr, PING_PORT)) {
-        udp_ping.write((const uint8_t *)"CSI_PING", 8);
-        if (udp_ping.endPacket()) sent_ok++; else sent_fail++;
-      } else {
-        sent_fail++;
-      }
-    }
   }
 
   uint32_t now_ms = millis();
@@ -323,19 +376,20 @@ void loop() {
 
     int sta = WiFi.softAPgetStationNum();
     // A receiver that left will rejoin and send HELLO again; until then don't send
-    if (sta == 0 && have_rx) {
-      have_rx = false;
+    if (sta == 0 && have_rx.load()) {
+      have_rx.store(false, std::memory_order_release);
+      esp_wifi_internal_set_fix_rate(WIFI_IF_AP, false, WIFI_PHY_RATE_MCS0_LGI);
       Serial.println("# receiver left, waiting for HELLO");
     }
 
-    uint32_t s = sent_ok;   sent_ok   = 0;
-    uint32_t f = sent_fail; sent_fail = 0;
+    uint32_t s = sent_ok.exchange(0);
+    uint32_t f = sent_fail.exchange(0);
     Serial.printf("STAT,%lu,%lu,%lu,%d,%s\n",
                   (unsigned long)uptime_s, (unsigned long)s, (unsigned long)f, sta,
-                  have_rx ? rx_addr.toString().c_str() : "none");
+                  have_rx.load() ? rx_addr.toString().c_str() : "none");
 
     if (uptime_s % INFO_EVERY_S == 0) print_info();
   }
 
-  vTaskDelay(1);
+  vTaskDelay(pdMS_TO_TICKS(5));
 }

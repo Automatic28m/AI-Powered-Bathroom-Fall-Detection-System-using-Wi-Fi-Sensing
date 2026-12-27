@@ -6,6 +6,7 @@ compares that setup with LoRA in the image encoder. Guide: VLM_ENCODER_EXPERIMEN
   python vlm_cv.py --linear                 reference without a VLM (CPU, a few minutes)
   python vlm_cv.py --smoke --arms A0 A1 A2  checks the whole chain and estimates the time
   python vlm_cv.py --arms A0 A1 A2          the experiment; run it again to continue after a stop
+  python vlm_cv.py --arms A2 --job A        Job A: do the new clips help? (RUNBOOK_DS005.md)
   python vlm_cv.py --report                 tables, decision rules and the zip to send back
 
 A run can stop at any time (Ctrl+C, power cut): the same command continues inside the fold, at most
@@ -58,8 +59,15 @@ CV = {
     "vram_cap_gb": 3.6,
 }
 RIDGE = 1.0
-REFERENCES = ("LINEAR", "TEACHER")  # not a VLM: no settings file per fold, no cost table
+DATASET_ID = "DS-005"  # in every run name and checkpoint key; runs without it are from DS-004
+LINEAR = f"LINEAR_{DATASET_ID}"
+# not a VLM: no settings file per fold, no cost table ("LINEAR" is the reference of DS-004)
+REFERENCES = ("LINEAR", LINEAR, "TEACHER")
 CHECKPOINT_SECONDS = 120
+# Fixed before the first run on DS-005: what the new clips have to show (new_clip_checks).
+NEW_GAIN_MIN = 0.051  # AUC on the new clips, Job B minus Job A
+CONTROL_MAX = 0.60
+OLDER_RUNS = {"RUN-013.2": "A2_112px_s42", "RUN-013.5": "A2_112px_s43"}  # A2 on DS-004
 STOP = {"asked": False}
 
 
@@ -165,6 +173,11 @@ def keep_train_val(images, samples):
     return images[keep], samples[keep].reset_index(drop=True)
 
 
+def is_new(d):
+    """Rows of the clips of 24 December 2026."""
+    return d.take_id.str.startswith(f"{tn.NOTED_VERSION}/")
+
+
 def assign_folds(samples, count=FOLDS):
     """take_id -> fold. Consecutive blocks of trials per person, dataset version and activity, so
     neighbouring recordings stay together, like the time-block split of train_nitro.py."""
@@ -177,18 +190,25 @@ def assign_folds(samples, count=FOLDS):
     return dict(zip(takes.take_id, fold.astype(int)))
 
 
-def fold_parts(samples, folds, k):
-    """Same window rules as RUN-008 variant D: the held-out fold plays the part of validation."""
+def fold_parts(samples, folds, k, job="B"):
+    """Same window rules as RUN-008 variant D: the held-out fold plays the part of validation.
+
+    Job B uses every clip. Job A has the same folds, but it trains without the new clips and is
+    scored on the new clips only, so the two differ in the new training clips and nothing else."""
     s = samples.copy()
     held = s.take_id.map(folds) == k
     s["split"] = ["val" if h else "train" for h in held]
     parts = vlm_data.select_parts(s, "D")
-    return {
+    parts = {
         "train": parts["train"],
         "val": parts["val"],
         "control": s.index[held & s.is_control].tolist(),
         "long_normal": parts["val_long_normal"],
     }
+    if job == "A":
+        new = is_new(s)
+        parts = {name: [i for i in p if new[i] == (name != "train")] for name, p in parts.items()}
+    return parts
 
 
 # ======================================================================================
@@ -414,8 +434,21 @@ def cv_dir():
     return Path(tn.WORK_DIR) / "vlm_cv"
 
 
-def run_name(arm, size, seed):
-    return f"{arm}_{size}px_s{seed}"
+def run_name(arm, size, seed, job="B"):
+    return f"{arm}_{size}px_s{seed}_{DATASET_ID}" + ("_jobA" if job == "A" else "")
+
+
+def checkpoint_key(name, args, folds, k, job="B"):
+    """A checkpoint is continued only when all of this is the same."""
+    return {
+        "run": name,
+        "dataset": DATASET_ID,
+        "job": job,
+        "fold": k,
+        "model": args.model,
+        "settings": CV,
+        "fold_hash": fold_hash(folds),
+    }
 
 
 def pick_device(smoke=False):
@@ -435,7 +468,9 @@ def run_fold(args, images, samples, folds, arm, k, extra=None):
     import torch
     import vlm_train
 
-    out = cv_dir() / (run_name(arm, args.size, args.seed) + (extra["suffix"] if extra else ""))
+    job = getattr(args, "job", "B")  # vlm_distill.py has no such option
+    name = run_name(arm, args.size, args.seed, job) + (extra["suffix"] if extra else "")
+    out = cv_dir() / name
     if (out / f"fold{k}.json").is_file() and not args.smoke:
         print(f"{out.name} fold {k}: already done, skipped")
         return None
@@ -443,7 +478,7 @@ def run_fold(args, images, samples, folds, arm, k, extra=None):
         print(f"{out.name}: already training, no quick check needed")
         return None
     print(f"=== {out.name} fold {k}", flush=True)
-    parts = fold_parts(samples, folds, k)
+    parts = fold_parts(samples, folds, k, job)
     device = pick_device(args.smoke)
     if device == "cuda":
         memory = torch.cuda.get_device_properties(0).total_memory / 2**30
@@ -456,13 +491,7 @@ def run_fold(args, images, samples, folds, arm, k, extra=None):
     counts = attach_lora(scorer, arm)
     trainable = sum(p.numel() for _, p in scorer.trainable)
     print(f"  LoRA layers {counts}, {trainable / 1e6:.2f} M trainable parameters")
-    key = {
-        "run": out.name,
-        "fold": k,
-        "model": args.model,
-        "settings": CV,
-        "fold_hash": fold_hash(folds),
-    }
+    key = checkpoint_key(out.name, args, folds, k, job)
     if extra:
         key["extra"] = extra["key"]
     if args.smoke:
@@ -508,6 +537,8 @@ def run_fold(args, images, samples, folds, arm, k, extra=None):
         "arm": arm,
         "size": args.size,
         "seed": args.seed,
+        "dataset": DATASET_ID,
+        "job": job,
         "fold": k,
         "model": args.model,
         "settings": CV,
@@ -571,7 +602,7 @@ def run_linear(images, samples, folds):
     import numpy as np
     import pandas as pd
 
-    out = cv_dir() / "LINEAR"
+    out = cv_dir() / LINEAR
     done = out / "info.json"  # written last
     if done.is_file() and json.loads(done.read_text())["fold_hash"] == fold_hash(folds):
         print("LINEAR: already done, skipped")
@@ -627,6 +658,13 @@ def fold_aucs(val):
     ]
 
 
+def control_score(control, alarm):
+    """Balanced accuracy on the windows before the cue: 0.5 is chance, more means that the
+    recording gives the answer away. nan without falls or without normal clips."""
+    fall, a = control.label == "fall", alarm[control.index]
+    return (float(a[fall].mean()) + float((~a[~fall]).mean())) / 2
+
+
 def summarise(d):
     """All metrics of one finished run (every fold present)."""
     val = d[d.part == "val"]
@@ -641,7 +679,6 @@ def summarise(d):
         precision = tp / (tp + fp) if tp + fp else float("nan")
         recall = tp / (tp + fn)
         c, ln = d[d.part == "control"], d[d.part == "long_normal"].sort_values("start_s")
-        yc, ac = c.label == "fall", alarm[c.index]
         events = 0
         for _, g in ln.groupby("take_id"):
             on = alarm[g.index].to_numpy()
@@ -659,7 +696,7 @@ def summarise(d):
             "recall_ci95": vlm_metrics.wilson(tp, tp + fn),
             "f1": 2 * tp / (2 * tp + fp + fn) if tp + fp + fn else float("nan"),
             "fpr": fp / (fp + tn_),
-            "control": (float(ac[yc].mean()) + float((~ac[~yc]).mean())) / 2,
+            "control": control_score(c, alarm),
             "alarm_share": float(alarm[ln.index].mean()),
             "alarms_per_normal_clip": events / ln.take_id.nunique(),
         }
@@ -668,7 +705,8 @@ def summarise(d):
 
 def bootstrap_difference(a, b, repeats=2000, seed=0):
     """Mean fold AUC of b minus a, with a 95% interval. Takes are resampled within fold and label,
-    the same takes for both runs."""
+    the same takes for both runs. None when the runs do not share falls and normal takes in every
+    fold."""
     import numpy as np
 
     keys = ["take_id", "fold", "label"]
@@ -681,6 +719,8 @@ def bootstrap_difference(a, b, repeats=2000, seed=0):
         f = (g.label == "fall").to_numpy()
         pairs = g[["p_fall_a", "p_fall_b"]].to_numpy()
         cells.append((pairs[f], pairs[~f]))
+    if len(cells) < a.fold.nunique() or not all(len(f) and len(n) for f, n in cells):
+        return None
 
     def difference(pick):
         total = 0.0
@@ -704,8 +744,72 @@ def decide(m):
         "worst fold AUC >= 0.90": m["auc_min"] >= 0.90,
         "accuracy >= 88%": r["accuracy"] >= 0.88,
         "recall >= 95%": r["recall"] >= 0.95,
-        "control <= 0.60": r["control"] <= 0.60,
+        "control <= 0.60": r["control"] <= CONTROL_MAX,
     }
+
+
+def new_clip_checks(runs):
+    """Do the new clips help, and at what price? Four rows for every Job B run (A2, 112 px).
+
+    A run that is missing gives a row without a value, so the report never hides a gap."""
+
+    def difference(name, first, second, limit=None):
+        row = {"check": name, "clips": 0, "value": None, "interval": None, "passed": None}
+        a, b = runs.get(first), runs.get(second)
+        found = None if a is None or b is None else bootstrap_difference(a, b)
+        if found:
+            row["clips"] = len({*a.take_id[a.part == "val"]} & {*b.take_id[b.part == "val"]})
+            row["value"], row["interval"] = found[0], list(found[1:])
+            if limit is not None:
+                row["passed"] = bool(found[0] > limit)
+        return row
+
+    def control(name, run):
+        row = {"check": name, "clips": 0, "value": None, "interval": None, "passed": None}
+        if run in runs:
+            d = runs[run]
+            alarm = d.p_fall >= cross_fitted(d, tn.choose_threshold)[0]  # rule 1, as in decide()
+            c = d[(d.part == "control") & is_new(d)]
+            score = control_score(c, alarm)
+            if math.isfinite(score):
+                row |= {"clips": len(c), "value": score, "passed": score <= CONTROL_MAX}
+        return row
+
+    pattern = rf"A2_112px_s(\d+)_{DATASET_ID}(_jobA)?"
+    seeds = {int(hit[1]) for hit in (re.fullmatch(pattern, name) for name in runs) if hit}
+    out = {}
+    for seed in sorted(seeds | {42}):
+        a, b = (run_name("A2", 112, seed, job) for job in ("A", "B"))
+        # Only the clips that both runs scored are compared: new ones with Job A, older ones with
+        # RUN-013.
+        out[b] = [
+            difference(f"AUC on new clips, Job B - Job A (> {NEW_GAIN_MIN})", a, b, NEW_GAIN_MIN),
+            *(
+                difference(f"AUC on older clips, Job B - {run_id}", name, b)
+                for run_id, name in OLDER_RUNS.items()
+            ),
+            control(f"Control on new clips, Job B (<= {CONTROL_MAX:.2f})", b),
+        ]
+    return out
+
+
+def new_clip_lines(checks):
+    lines = ["", "## New clips of 24 December: Job B against Job A and RUN-013", ""]
+    lines += [
+        "| Run | Check | Clips | Value | 95% interval | Result |",
+        "|---|---|---|---|---|---|",
+    ]
+    results = {True: "PASS", False: "not passed", None: "no limit"}
+    for run, rows in checks.items():
+        for row in rows:
+            clips, value, interval, result = row["clips"], "not available", "", ""
+            if row["value"] is not None:
+                value, result = f"{row['value']:.4f}", results[row["passed"]]
+            if row["interval"]:
+                value = f"{row['value']:+.4f}"
+                interval = f"{row['interval'][0]:+.4f} to {row['interval'][1]:+.4f}"
+            lines.append(f"| {run} | {row['check']} | {clips} | {value} | {interval} | {result} |")
+    return lines
 
 
 def load_runs(root):
@@ -763,18 +867,26 @@ def write_report(root):
     differences, names = {}, list(runs)
     for i, a in enumerate(names):
         for b in names[i + 1 :]:
-            d, low, high = bootstrap_difference(runs[a], runs[b])
-            differences[f"{a} -> {b}"] = [d, low, high]
+            found = bootstrap_difference(runs[a], runs[b])
+            differences[f"{a} -> {b}"] = found and list(found)
+            if not found:
+                lines.append(f"| {a} -> {b} | not available | too few shared clips | |")
+                continue
+            d, low, high = found
             clear = "yes" if low > 0 or high < 0 else "no"
             lines.append(f"| {a} -> {b} | {d:+.3f} | {low:+.3f} to {high:+.3f} | {clear} |")
+    new_clips = new_clip_checks(runs)
+    lines += new_clip_lines(new_clips)
     lines += ["", "## Conditions for the final training", ""]
-    checks = {n: decide(m) for n, m in table.items() if n not in REFERENCES}
+    trained = [n for n in table if n not in REFERENCES]
+    # Job A only measures the effect of the new clips; it is no candidate for the final model.
+    checks = {n: decide(table[n]) for n in trained if not n.endswith("_jobA")}
     for name, c in checks.items():
         lines.append(f"- {name}: {'PASS' if all(c.values()) else 'not passed'}")
         lines += [f"  - [{'x' if ok else ' '}] {what}" for what, ok in c.items()]
     lines += ["", "## Cost", "", "| Run | Minutes per fold | Peak VRAM GB | ms per window |"]
     lines.append("|---|---|---|---|")
-    for name in checks:
+    for name in trained:
         infos = [json.loads((root / name / f"fold{k}.json").read_text()) for k in range(FOLDS)]
         cells = [
             ", ".join(str(i[key]) for i in infos)
@@ -784,6 +896,7 @@ def write_report(root):
     text = "\n".join(lines) + "\n"
     (root / "report.md").write_text(text, encoding="utf-8")
     payload = {"runs": table, "auc_differences": differences, "conditions": checks}
+    payload["new_clips"] = new_clips
     (root / "report.json").write_text(json.dumps(payload, indent=2, default=float))
     print(text)
     target = root / "vlm_cv_results.zip"
@@ -803,31 +916,47 @@ def parse_args(argv=None):
     ap.add_argument("--size", type=int, default=112, help="pixels per DAPD frame (112 or 128)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--model", default="Qwen/Qwen3.5-0.8B")
+    ap.add_argument(
+        "--job",
+        choices=["A", "B"],
+        default="B",
+        help="B: train and score on all clips; A: train on the older clips, score the new ones",
+    )
     ap.add_argument("--linear", action="store_true", help="reference without a VLM")
     ap.add_argument("--smoke", action="store_true", help="a few windows of fold 0, saves nothing")
     ap.add_argument("--report", action="store_true")
     args = ap.parse_args(argv)
     if not (args.arms or args.linear or args.report):
         ap.error("nothing to do: use --linear, --arms or --report")
+    if args.job == "A" and (args.linear or not args.arms):
+        ap.error("--job A needs --arms and does not go with --linear")
     if args.size % 16:
         ap.error("--size must be a multiple of 16")
     return args
 
 
 def load_data():
-    """Images, rows and folds of the 334 train and val takes."""
+    """Images, rows and folds of the 424 train and val takes: 334 older and 90 new ones."""
     tn.check_paths()
     sys.path.insert(0, str(Path(tn.REPO_DIR) / "ai"))
     sys.dont_write_bytecode = True
     # Always the full cache of variant D, also for --smoke, so a smoke test checks the real data.
     images, samples = tn.load_or_build(argparse.Namespace(smoke=False, rebuild=False, variant="D"))
+    sealed = sorted(tn.sealed_test_ids() & set(samples.take_id))
+    if sealed:
+        raise SystemExit(f"{len(sealed)} test clips of 24 December were loaded, e.g. {sealed[0]}")
     images, samples = keep_train_val(images, samples)
     folds = assign_folds(samples)
     takes = samples.drop_duplicates("take_id")
     expected = sum(vlm_data.EXPECTED_TAKES[s] for s in ("train", "val"))
     if len(takes) != expected:
-        raise SystemExit(f"{len(takes)} takes instead of {expected}: the dataset is not DS-004")
+        raise SystemExit(
+            f"{len(takes)} takes instead of {expected}: the dataset is not {DATASET_ID}, "
+            "or the cache skipped a clip"
+        )
     print(f"{len(takes)} takes, fold hash {fold_hash(folds)}")
+    older = assign_folds(samples[~is_new(samples)])
+    print(f"{len(older)} older takes alone, fold hash {fold_hash(older)}")
     return images, samples, folds
 
 

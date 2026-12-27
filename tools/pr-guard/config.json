@@ -1,0 +1,56 @@
+{
+  "author_names": [
+    "Phanlop Boonleua",
+    "Phanlop Boonluea",
+    "Phonlakrit Somsong",
+    "พลกฤต สมทรง",
+    "sakda1306"
+  ],
+  "author_emails": [
+    "phanlop.auto@gmail.com",
+    "phonlakrit012@gmail.com",
+    "sakda130646@gmail.com",
+    "87258875+Automatic28m@users.noreply.github.com",
+    "127590935+sakda1306@users.noreply.github.com"
+  ],
+  "root_files": [
+    ".gitignore", "README.md", "LICENSE", "server_spec.txt", "System Diagram.png", "schedule.jpg"
+  ],
+  "dot_names": [
+    ".github",
+    ".gitignore",
+    ".gitattributes",
+    ".editorconfig",
+    ".env.example",
+    ".eslintrc.js",
+    ".prettierrc.js",
+    ".prettierignore",
+    ".dockerignore",
+    ".clang-format"
+  ],
+  "forbidden_suffixes": [
+    ".env", ".pem", ".key", ".p12", ".pfx", ".jks",
+    ".bin", ".csv", ".npy", ".npz", ".parquet", ".h5", ".pkl",
+    ".pt", ".pth", ".ckpt", ".onnx", ".safetensors", ".gguf",
+    ".zip", ".7z", ".rar", ".gz", ".tar", ".dump", ".sqlite", ".db", ".log"
+  ],
+  "approval_suffixes": [
+    ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx"
+  ],
+  "media_suffixes": [
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".heic", ".bmp", ".tiff",
+    ".mp3", ".wav", ".mp4", ".mov"
+  ],
+  "approved_files": [
+    "docs/Gantt.xlsx",
+    "docs/data-collection/Data_Strategy_3_Bathrooms.pdf",
+    "docs/data-collection/Volunteer_Form.pdf",
+    "docs/reports/Fall_Ambiguity_Analysis.pdf"
+  ],
+  "example_values": [
+    "192.168.1.100", "192.168.1.50",
+    "0800000000", "0800000001", "0800000002",
+    "0812345678", "081-234-5678", "0812345679",
+    "081-999-8888", "0819998888", "089-999-8888", "0899998888"
+  ]
+}

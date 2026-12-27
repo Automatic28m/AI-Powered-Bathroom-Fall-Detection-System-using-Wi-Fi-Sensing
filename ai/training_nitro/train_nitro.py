@@ -44,7 +44,14 @@ DATASETS = [
     ("v1", "p02", r"p02-extra", [21, 22, 26]),  # extra falls: always used for training
     ("v2", "p01", r"dataset-v2\2026-12-07\p01", None),
     ("v2", "p02", r"dataset-v2\2026-12-07\p02", None),
+    ("v2x", "p01", r"dataset-v2-extra\2026-12-24\p01", None),
+    ("v2x", "p02", r"dataset-v2-extra\2026-12-24\p02", None),
+    ("v2x", "p03", r"dataset-v2-extra\2026-12-24\p03", None),
+    ("v2x", "p04", r"dataset-v2-extra\2026-12-24\p04", None),
+    ("v2x", "p05", r"dataset-v2-extra\2026-12-24\p05", None),
 ]
+# Every clip of this version has a note: "train_val" = always training, "test" = sealed test set.
+NOTED_VERSION = "v2x"
 
 # ======================================================================================
 # 2. SETTINGS
@@ -165,6 +172,28 @@ def check_paths():
 # ======================================================================================
 # 3. Takes and the split
 # ======================================================================================
+def is_sealed_test(meta, path):
+    """True for a sealed test clip. Any note other than "test" or "train_val" stops the run: a
+    typing error must not move a test clip into training."""
+    note = meta.get("note")
+    if note not in ("test", "train_val"):
+        raise SystemExit(f"{path}: the note is {note!r}, expected 'test' or 'train_val'")
+    return note == "test"
+
+
+def sealed_test_ids():
+    """take_id of every sealed test clip on disk, to check that none of them was loaded."""
+    ids = set()
+    for version, _, folder, _ in DATASETS:
+        if version != NOTED_VERSION:
+            continue
+        for js in sorted((Path(DATASET_ROOT) / folder.replace("\\", "/")).glob("[!.]*.json")):
+            m = json.loads(js.read_text(encoding="utf-8"))
+            if m.get("activity") != "baseline" and is_sealed_test(m, js):
+                ids.add(f"{version}/{m['take_id']}")
+    return ids
+
+
 def collect_takes():
     """Returns (action takes, free_move takes) as lists of dicts."""
     actions, monitors = [], []
@@ -173,7 +202,11 @@ def collect_takes():
         for js in sorted(path.glob("[!.]*.json")):
             m = json.loads(js.read_text(encoding="utf-8"))
             activity = m.get("activity")
-            if activity == "baseline" or "baseline_file" not in m:
+            if activity == "baseline":
+                continue
+            if version == NOTED_VERSION and is_sealed_test(m, js):
+                continue
+            if "baseline_file" not in m:
                 continue
             if trials is not None and m.get("trial") not in trials:
                 continue
@@ -199,12 +232,15 @@ def collect_takes():
 
 
 def assign_split(takes):
-    """70/15/15 by whole take, in recording order, per person + dataset version + label."""
+    """70/15/15 by whole take, in recording order, per person + dataset version + label.
+
+    Extra falls and the clips of NOTED_VERSION are always training clips."""
     import pandas as pd
 
     t = pd.DataFrame(takes)
     t["split"] = "train"
-    main = t[~t.extra].sort_values(["volunteer", "gen", "activity", "recorded_at", "trial"])
+    main = t[~t.extra & (t.gen != NOTED_VERSION)]
+    main = main.sort_values(["volunteer", "gen", "activity", "recorded_at", "trial"])
     group = main.groupby(["volunteer", "gen", "activity"])
     main = main.assign(position=(group.cumcount() + 0.5) / group["trial"].transform("size"))
     for _, g in main.groupby(["volunteer", "gen", "label"]):
@@ -292,24 +328,44 @@ def build_windows(takes, monitors, smoke, variant):
     return np.stack(images), samples, skipped
 
 
+def check_cache_ids(ids_file, clip_ids):
+    """Stops when the cache was not made from exactly the clips of the current metadata."""
+    advice = f"Move the folder {ids_file.parent} away, then run the same command again."
+    if not ids_file.is_file():
+        raise SystemExit(f"The cache has no {ids_file.name}, so its clips are unknown. {advice}")
+    cached = json.loads(ids_file.read_text(encoding="utf-8"))
+    if cached != clip_ids:
+        only_cache, only_disk = set(cached) - set(clip_ids), set(clip_ids) - set(cached)
+        raise SystemExit(
+            f"The cache holds other clips than the dataset: {len(only_cache)} only in the cache, "
+            f"{len(only_disk)} only in the dataset. {advice}"
+        )
+
+
 def load_or_build(args):
     import numpy as np
     import pandas as pd
 
     name = "smoke_long" if args.smoke else "full_long"  # holds the whole-clip normal windows
     cache = Path(WORK_DIR) / "cache" / (name if args.variant == "A" else f"{name}_{args.variant}")
+    actions, monitors = collect_takes()
+    # From the metadata, so clips that build_windows skips are in the list too.
+    clip_ids = sorted(r["take_id"] for r in actions + monitors)
+    ids_file = cache / "clip_ids.json"
     if not args.rebuild and (cache / "dapd.npz").is_file():
+        check_cache_ids(ids_file, clip_ids)
         print("using cached DAPD images:", cache)
         return np.load(cache / "dapd.npz")["images"], pd.read_csv(cache / "samples.csv")
-    actions, monitors = collect_takes()
     takes = assign_split(actions)
     print(
         f"takes: {len(takes)} action, {len(monitors)} free_move; building DAPD images (a few minutes)"
     )
     images, samples, skipped = build_windows(takes, monitors, args.smoke, args.variant)
     cache.mkdir(parents=True, exist_ok=True)
+    ids_file.unlink(missing_ok=True)  # written last: a cache that is only half written is refused
     np.savez_compressed(cache / "dapd.npz", images=images)
     samples.to_csv(cache / "samples.csv", index=False)
+    ids_file.write_text(json.dumps(clip_ids, indent=0), encoding="utf-8")
     for take_id, why in skipped:
         print("  skipped", take_id, why)
     return images, samples

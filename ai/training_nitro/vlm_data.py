@@ -21,15 +21,17 @@ from pathlib import Path
 
 import train_nitro as tn
 
-# Counts of RUN-008 on DS-004 (variant D). The pre-flight check stops when they differ.
+# Counts of DS-005 (variant D): DS-004 of RUN-008 plus 90 training clips of 24 December 2026.
+# Validation and test are those of RUN-008. The pre-flight check stops when a count differs.
 EXPECTED = {
-    "train_per_epoch": 1083,  # 87 falls x 3 windows x 2 copies + 187 normal takes x 3 windows
+    "train_per_epoch": 1434,  # 114 falls x 3 windows x 2 copies + 250 normal takes x 3 windows
     "val": 60,
     "test": 60,
     "control": 60,
     "long_normal": 294,  # 42 normal test clips x 7 windows
 }
-EXPECTED_TAKES = {"train": 274, "val": 60, "test": 60}
+EXPECTED_TAKES = {"train": 364, "val": 60, "test": 60}
+EXPECTED_FALL_ITEMS = 684  # 114 falls x 3 windows x 2 copies
 FRAMES = 8
 
 
@@ -243,7 +245,11 @@ def preflight(args):
     check("free-move windows", len(parts["monitor"]) > 0, f"{len(parts['monitor'])} windows")
 
     falls = [n for n, (i, _) in enumerate(planner.items) if samples.label[i] == "fall"]
-    check("falls per epoch", len(falls) == 522, f"{len(falls)} (87 falls x 3 windows x 2 copies = 522)")
+    check(
+        "falls per epoch",
+        len(falls) == EXPECTED_FALL_ITEMS,
+        f"{len(falls)} (114 falls x 3 windows x 2 copies = {EXPECTED_FALL_ITEMS})",
+    )
 
     hashes = {}
     for seed in (42, 43, 44):

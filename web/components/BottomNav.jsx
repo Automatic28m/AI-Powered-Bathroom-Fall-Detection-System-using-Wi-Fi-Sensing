@@ -1,7 +1,7 @@
 'use client'
 
-// The user's menu on a phone: four big buttons always in reach of the thumb, so no
-// drawer is needed. From lg up the sidebar takes over.
+// The user's menu on a phone: one big button per page (USER_NAV), always in reach of the
+// thumb, so no drawer is needed. From lg up the sidebar takes over.
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { USER_NAV } from '@/lib/user-nav'
@@ -12,12 +12,16 @@ export default function BottomNav() {
   return (
     <nav
       aria-label="เมนูหลัก"
-      className="glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-x-0 border-b-0 px-1 pb-[env(safe-area-inset-bottom)] shadow-pop lg:hidden"
+      style={{ gridTemplateColumns: `repeat(${USER_NAV.length}, minmax(0, 1fr))` }}
+      className="glass fixed inset-x-0 bottom-0 z-30 grid border-x-0 border-b-0 px-1 pb-[env(safe-area-inset-bottom)] shadow-pop lg:hidden"
     >
       {activeIndex >= 0 && (
         <span
-          className="pointer-events-none absolute inset-y-0 left-1 w-[calc((100%-0.5rem)/4)] transition-transform duration-300 ease-out"
-          style={{ transform: `translateX(${activeIndex * 100}%)` }}
+          className="pointer-events-none absolute inset-y-0 left-1 transition-transform duration-300 ease-out"
+          style={{
+            width: `calc((100% - 0.5rem) / ${USER_NAV.length})`,
+            transform: `translateX(${activeIndex * 100}%)`,
+          }}
           aria-hidden="true"
         >
           <span className="mx-auto block h-[3px] w-10 rounded-b-full [background:var(--violet)]" />

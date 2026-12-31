@@ -1,35 +1,49 @@
 'use client'
 
 // The bathroom picture with its motion: it moves a little against the mouse, city lights
-// twinkle, the lamp and candle flicker, steam rises, and Wi-Fi waves leave the Tx unit.
+// twinkle, the lamp and candle flicker, steam rises, and Wi-Fi waves leave the Tx unit on
+// the left wall and cross the room to the Rx unit on the right wall, as in the 3D view.
 // The picture follows light/dark mode (--room-image / --suite-image, app/globals.css).
 // Decoration only. Styles and keyframes: app/hub.css (.hub-stage).
 import { useEffect, useRef } from 'react'
 
-// Places in each picture, % from the left and top
+// Places in each picture, % from the left and top. The Tx and Rx units hang on the side
+// walls, 1.45 m up; in the suite view the Rx wall is out of the picture, on the right.
 const VIEWS = {
-  room: { tx: [51.4, 74.6], rx: [80.5, 39.2], lamp: [28, 49], candle: [54.4, 61], tub: [59, 61] },
-  suite: { tx: [32, 76.4], rx: [98.7, 34.3], lamp: [38.6, 47], candle: [53, 61.5], tub: [60, 62] },
+  room: {
+    tx: [14.9, 46.8],
+    rx: [87.7, 46.8],
+    lamp: [32.1, 49.2],
+    candle: [53.5, 59],
+    tub: [57.2, 58.7],
+  },
+  suite: {
+    tx: [24.6, 44.4],
+    rx: [126.2, 44.4],
+    lamp: [38.6, 47],
+    candle: [53, 61.5],
+    tub: [60, 62],
+  },
 }
 // Lit windows: x, y, seconds of delay
 const LIGHTS = {
   room: [
-    [44.2, 47, 0],
-    [47.3, 37.5, 2.1],
-    [48.8, 49, 3.4],
-    [51.6, 44, 1.2],
-    [56, 50, 4.4],
-    [61.4, 42, 0.7],
-    [63.2, 47.5, 3],
-    [68.6, 40, 1.8],
-    [72.8, 47, 5.2],
-    [77.4, 43, 2.6],
-    [85.6, 42, 0.4],
-    [88, 48, 3.8],
-    [46, 56, 1.5],
-    [60, 58, 2.9],
-    [70, 57, 4.8],
-    [86.5, 57, 0.9],
+    [44.9, 47.4, 0],
+    [47.6, 39.1, 2.1],
+    [48.9, 49.2, 3.4],
+    [51.4, 44.8, 1.2],
+    [55.3, 50.1, 4.4],
+    [60, 43, 0.7],
+    [61.6, 47.9, 3],
+    [66.4, 41.3, 1.8],
+    [70.1, 47.4, 5.2],
+    [74.1, 43.9, 2.6],
+    [81.3, 43, 0.4],
+    [83.4, 48.3, 3.8],
+    [46.5, 55.4, 1.5],
+    [58.8, 57.1, 2.9],
+    [67.6, 56.2, 4.8],
+    [82.1, 56.2, 0.9],
   ],
   suite: [
     [52.6, 44, 0],
@@ -60,8 +74,8 @@ const at = ([left, top]) => ({ left: `${left}%`, top: `${top}%` })
  *   sceneKey?: string | number,
  *   className?: string,
  * }} props
- *   alert: red light, only the room view has it; beam: colour of the Tx → Rx signal line,
- *   null hides it; sceneKey: a new value plays the "camera moves to this room" animation
+ *   alert: red light, only the room view has it; beam: colour of the Tx → Rx signal (line,
+ *   moving dots and the sensing zone around the line), null hides it; sceneKey: a new value plays the "camera moves to this room" animation
  */
 export default function RoomStage({
   view = 'room',
@@ -126,16 +140,37 @@ export default function RoomStage({
             />
           ))}
           {beam && (
-            <svg
-              className={`hub-beam hub-beam-${beam}`}
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-            >
-              <path
-                d={`M${tx.join(' ')}Q${(tx[0] + rx[0]) / 2} ${Math.min(tx[1], rx[1]) + 4} ${rx.join(' ')}`}
-                vectorEffect="non-scaling-stroke"
+            <div className={`hub-link hub-beam-${beam}`}>
+              <i
+                className="hub-zone"
+                style={{
+                  left: `${tx[0]}%`,
+                  top: `${(tx[1] + rx[1]) / 2}%`,
+                  width: `${rx[0] - tx[0]}%`,
+                }}
               />
-            </svg>
+              <svg className="hub-beam" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <path d={`M${tx.join(' ')}L${rx.join(' ')}`} vectorEffect="non-scaling-stroke" />
+              </svg>
+              {[0, 1, 2, 3].map((i) => (
+                <i
+                  key={i}
+                  className="hub-dot"
+                  style={
+                    /** @type {React.CSSProperties} */ ({
+                      '--x0': `${tx[0]}%`,
+                      '--y0': `${tx[1]}%`,
+                      '--x1': `${rx[0]}%`,
+                      '--y1': `${rx[1]}%`,
+                      animationDelay: `${i * -0.6}s`,
+                    })
+                  }
+                />
+              ))}
+              <span className="hub-pin hub-pin-rx" style={at(rx)}>
+                <i />
+              </span>
+            </div>
           )}
           <span className={`hub-pin ${alert ? 'hub-pin-bad' : ''}`} style={at(tx)}>
             <i />

@@ -124,13 +124,13 @@ export default function FirstAidGuide() {
         subtitle="ตั้งสติ แล้วทำตามทีละขั้น ข้อมูลจากหน่วยงานด้านสาธารณสุข (ดูแหล่งที่มาท้ายหน้า)"
       />
 
-      <a href="tel:1669" className="hub-call">
-        <Phone className="hub-ring size-[26px]" />
+      {/* A note, not a button: the user dials 1669 on their own phone */}
+      <p className="hub-call">
+        <Phone className="size-6 shrink-0" aria-hidden="true" />
         <span>
-          <b>โทร 1669</b>
-          การแพทย์ฉุกเฉิน
+          ต้องการความช่วยเหลือฉุกเฉิน ให้โทร <b>1669</b> การแพทย์ฉุกเฉิน
         </span>
-      </a>
+      </p>
 
       <div className="hub-aid">
         <div>

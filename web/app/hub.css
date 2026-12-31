@@ -460,7 +460,10 @@ html:not(.dark) .hub-theme-sun {
   top: 54%;
   width: calc(max(100cqw, 160cqh) + 28px);
   aspect-ratio: 1.6;
-  transform: translate(calc(-50% + var(--px) * -10px), calc(-54% + var(--py) * -6px));
+  transform: translate(
+    calc(-50% + var(--scene-x, 0%) + var(--px) * -10px),
+    calc(-54% + var(--py) * -6px)
+  );
   transition: transform 500ms ease-out;
 }
 .hub-shot {
@@ -593,12 +596,13 @@ html:not(.dark) .hub-theme-sun {
 .hub-pin.hub-pin-bad {
   color: rgb(var(--c-danger));
 }
+/* The units hang on the side walls: the waves spread into the room as rings */
 .hub-pin i {
   position: absolute;
-  left: -34px;
-  top: -13px;
-  width: 68px;
-  height: 26px;
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
   border: 2px solid currentColor;
   border-radius: 50%;
   opacity: 0;
@@ -620,12 +624,78 @@ html:not(.dark) .hub-theme-sun {
     transform: scale(5);
   }
 }
+/* Tx → Rx: dashed line, dots that travel along it and the sensing zone around it, as in
+   the 3D view (components/bathrooms/bathroom-3d.js) */
+.hub-link {
+  position: absolute;
+  inset: 0;
+  color: rgb(var(--c-primary));
+}
 .hub-beam {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  color: rgb(var(--c-primary));
+}
+.hub-zone {
+  position: absolute;
+  height: 16%;
+  translate: 0 -50%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, currentColor, transparent);
+  opacity: 0.16;
+  animation: hub-zone 3.2s ease-in-out infinite alternate;
+}
+@keyframes hub-zone {
+  to {
+    opacity: 0.28;
+  }
+}
+.hub-dot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 10px 3px currentColor;
+  opacity: 0;
+  animation: hub-dot 2.4s linear infinite;
+}
+@keyframes hub-dot {
+  from {
+    left: var(--x0);
+    top: var(--y0);
+    opacity: 0;
+  }
+  12%,
+  88% {
+    opacity: 1;
+  }
+  to {
+    left: var(--x1);
+    top: var(--y1);
+    opacity: 0;
+  }
+}
+.hub-pin.hub-pin-rx {
+  color: inherit;
+}
+.hub-pin-rx i {
+  animation: hub-wave-in 2.4s ease-in infinite;
+}
+@keyframes hub-wave-in {
+  0% {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+  70% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
 }
 .hub-beam-warn {
   color: rgb(var(--c-warning));
@@ -642,12 +712,26 @@ html:not(.dark) .hub-theme-sun {
   opacity: 0.8;
   animation: hub-beam 1.1s linear infinite;
 }
-.hub-beam-warn path {
+.hub-beam-warn path,
+.hub-beam-warn .hub-dot,
+.hub-beam-warn .hub-pin-rx i {
   animation-duration: 2.6s;
+}
+.hub-beam-warn .hub-dot {
+  animation-duration: 4.8s;
 }
 .hub-beam-bad path {
   animation: none;
   opacity: 0.5;
+}
+/* No signal: nothing travels and nothing arrives */
+.hub-beam-bad .hub-dot,
+.hub-beam-bad .hub-pin-rx {
+  display: none;
+}
+.hub-beam-bad .hub-zone {
+  animation: none;
+  opacity: 0.08;
 }
 @keyframes hub-beam {
   to {
@@ -864,8 +948,10 @@ html:not(.dark) .hub-stage-fade::after {
   .hub-hero {
     flex-basis: clamp(330px, 42vh, 580px);
   }
-  /* Goes on behind the right column */
+  /* Goes on behind the right column. The picture moves left a little so the Rx unit on
+     the right wall is not under the cards */
   .hub-hero .hub-stage {
+    --scene-x: -7%;
     right: -130px;
     -webkit-mask-image: linear-gradient(
       90deg,
@@ -875,6 +961,7 @@ html:not(.dark) .hub-stage-fade::after {
     mask-image: linear-gradient(90deg, #000 calc(100% - 210px), transparent calc(100% - 30px));
   }
   .hub-solo .hub-stage {
+    --scene-x: 0%;
     right: 0;
     -webkit-mask-image: none;
     mask-image: none;
@@ -1361,25 +1448,27 @@ button.hub-mx-cell[aria-pressed='true'] {
 }
 
 /* First aid */
+/* The 1669 note on the first-aid page: plain text with a red rule, so it does not look
+   like a button */
 .hub-call {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  padding: 0.8125rem;
-  border-radius: 16px;
-  background: rgb(var(--c-danger));
-  line-height: 1.35;
-  color: rgb(var(--c-on-danger));
-  transition: filter 200ms ease;
+  gap: 0.875rem;
+  padding: 0.25rem 0 0.25rem 1rem;
+  border-left: 4px solid rgb(var(--c-danger));
+  font-size: 18px;
+  line-height: 1.5;
+  color: rgb(var(--c-ink));
 }
-.hub-call:hover {
-  filter: brightness(1.06);
+.hub-call svg {
+  color: rgb(var(--c-danger-strong));
 }
 .hub-call b {
-  display: block;
-  font-size: 24px;
-  font-weight: 600;
+  margin: 0 0.125rem;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  color: rgb(var(--c-danger-strong));
 }
 .hub-dots,
 .hub-steps-list {
@@ -1646,10 +1735,8 @@ button.hub-tile:not(:disabled):hover svg {
 .hub-sos a:hover {
   background: rgb(var(--c-danger) / 0.14);
 }
-.hub-sos a:last-child {
+.hub-sos a {
   flex: 1;
-  justify-content: space-between;
-  padding-left: 0;
 }
 .hub-sos b {
   display: block;
@@ -1929,6 +2016,7 @@ button.hub-tile:not(:disabled):hover svg {
 /* The rings would stop in the middle of the picture; with less motion they are not drawn */
 @media (prefers-reduced-motion: reduce) {
   .hub-pin i,
+  .hub-dot,
   .hub-steam,
   .dark .hub-star {
     display: none;

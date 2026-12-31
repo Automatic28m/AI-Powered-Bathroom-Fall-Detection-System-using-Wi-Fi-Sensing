@@ -276,12 +276,11 @@ export default function UserHome({ userName = '' }) {
               </ul>
             </SideCard>
           )}
+          {/* The number only: the user dials it on their own phone */}
           <div className="sedap-card hub-sos">
-            <a href="tel:1669" aria-label="โทร 1669 แพทย์ฉุกเฉิน" title="โทร 1669">
-              <Phone className="size-6" />
-            </a>
             <Link href="/home/first-aid">
-              <span>
+              <Phone className="size-6 shrink-0" aria-hidden="true" />
+              <span className="flex-1">
                 <b>พบคนล้ม โทร 1669</b>
                 <em>ดูวิธีช่วยเหลือทีละขั้น</em>
               </span>
